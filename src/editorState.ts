@@ -299,20 +299,24 @@ export function createDefaultWhereCondition(field: FieldName = "type"): EditorWh
     field,
     op: getDefaultOpForField(field),
     value: getDefaultValueForField(field),
-    disabled: true,
   };
 }
 
-export function createDefaultQualifyCondition(): EditorQualifyCondition {
+export function createDefaultQualifyCondition(
+  fn: WindowFn = "row_number",
+): EditorQualifyCondition {
+  const fnMeta = WINDOW_FN_MAP[fn];
+  const field: ScalarFieldName | undefined = fnMeta.needsField ? "score" : undefined;
+  const resultType = getWindowResultType({ fn, field });
   return {
     id: createId("qualify"),
     kind: "condition",
-    fn: "row_number",
+    fn,
+    ...(field ? { field } : {}),
     partitionBy: ["year"],
     orderBy: [createDefaultOrderByItem("rank", "asc")],
-    op: "<=",
-    value: "10",
-    disabled: true,
+    op: getOperatorsForWindowType(resultType)[0].value,
+    value: getDefaultValueForType(resultType),
   };
 }
 
@@ -358,7 +362,6 @@ export function createDefaultAst(): QueryAst {
       ],
     },
     orderBy: [{ field: "rank", direction: "asc", nulls: "last" }],
-    limit: 50,
   };
 }
 
@@ -408,7 +411,6 @@ export function createPresetAst(): QueryAst {
           { field: "year", direction: "desc", nulls: "last" },
           { field: "rank", direction: "asc", nulls: "last" },
         ],
-        limit: 30,
       },
     ],
   };

@@ -1,5 +1,5 @@
 import { Button } from "@base-ui/react/button";
-import { ArrowDown, ArrowUp, Eye, EyeSlash, Plus, Trash } from "@phosphor-icons/react";
+import { ArrowDown, ArrowUp, Eye, EyeSlash, Trash } from "@phosphor-icons/react";
 import { BaseSelect } from "./ui/BaseSelect.tsx";
 import { SegmentedControl } from "./ui/SegmentedControl.tsx";
 import {
@@ -42,8 +42,9 @@ export function OrderByEditor({
   onChange,
   addLabel = "排序字段",
 }: OrderByEditorProps) {
-  const handleAdd = () => {
-    onChange([...items, { ...createDefaultOrderByItem(), disabled: true }]);
+  const handleAdd = (field: ScalarFieldName | "") => {
+    if (!field) return;
+    onChange([...items, createDefaultOrderByItem(field)]);
   };
 
   const handleUpdate = (index: number, patch: Partial<EditorOrderByItem>) => {
@@ -151,14 +152,14 @@ export function OrderByEditor({
       )}
 
       <div className="flex items-center gap-1.5">
-        <Button
-          type="button"
-          onClick={handleAdd}
-          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-        >
-          <Plus size={15} />
-          <span>{addLabel}</span>
-        </Button>
+        <BaseSelect<ScalarFieldName | "">
+          ariaLabel={`添加${addLabel}`}
+          value=""
+          placeholder={`+ ${addLabel}`}
+          options={SORTABLE_FIELD_OPTIONS}
+          onValueChange={handleAdd}
+          className="text-ink-muted"
+        />
       </div>
     </div>
   );

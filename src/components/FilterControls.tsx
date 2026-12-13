@@ -23,6 +23,7 @@ import { QualifyConditionRow } from "./QualifyConditionRow.tsx";
 import { OrderByEditor } from "./OrderByEditor.tsx";
 import { PaginationControls } from "./PaginationControls.tsx";
 import {
+  WINDOW_FN_OPTIONS,
   astToEditorState,
   createDefaultAst,
   createDefaultQualifyCondition,
@@ -35,8 +36,26 @@ import {
   type EditorQueryStep,
   type EditorWhereCondition,
 } from "../editorState.ts";
-import { QueryAstSchema, astToUrl, type QueryAst } from "../query/index.ts";
+import {
+  FIELD_NAMES,
+  FIELDS,
+  QueryAstSchema,
+  astToUrl,
+  type FieldName,
+  type QueryAst,
+  type WindowFn,
+} from "../query/index.ts";
 import subjectMeta from "../subject.meta.json";
+
+const WHERE_FIELD_OPTIONS = FIELD_NAMES.map((key) => ({
+  value: key,
+  label: FIELDS[key].label,
+}));
+
+const QUALIFY_FN_OPTIONS = WINDOW_FN_OPTIONS.map((opt) => ({
+  value: opt.value,
+  label: opt.label,
+}));
 
 interface FilterControlsProps {
   state: EditorQueryState;
@@ -239,7 +258,9 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
                 title="筛选条件"
                 group={step.where}
                 onChange={(where) => handleUpdateStep(index, { where })}
-                createCondition={() => createDefaultWhereCondition("type")}
+                addConditionOptions={WHERE_FIELD_OPTIONS}
+                addConditionLabel="+ 条件"
+                createCondition={(field) => createDefaultWhereCondition(field as FieldName)}
                 renderCondition={(condition, onUpdate, onRemove) => (
                   <WhereConditionRow
                     condition={condition}
@@ -257,7 +278,9 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
                 title="窗口筛选"
                 group={step.qualify}
                 onChange={(qualify) => handleUpdateStep(index, { qualify })}
-                createCondition={createDefaultQualifyCondition}
+                addConditionOptions={QUALIFY_FN_OPTIONS}
+                addConditionLabel="+ 窗口条件"
+                createCondition={(fn) => createDefaultQualifyCondition(fn as WindowFn)}
                 renderCondition={(condition, onUpdate, onRemove) => (
                   <QualifyConditionRow
                     condition={condition}
@@ -368,15 +391,16 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
           </div>
         </div>
 
+        {warnings.length > 0 && (
+          <ul className="mt-1.5 mb-0 list-none rounded bg-surface-2 px-2.5 py-1.5 text-sm text-danger">
+            {warnings.map((warning, idx) => (
+              <li key={idx}>{warning}</li>
+            ))}
+          </ul>
+        )}
+
         {previewOpen && previewTab === "sql" && (
           <div className="mt-1.5 flex flex-col gap-1.5">
-            {warnings.length > 0 && (
-              <ul className="m-0 list-none rounded bg-surface-2 px-2.5 py-1.5 text-sm text-danger">
-                {warnings.map((warning, idx) => (
-                  <li key={idx}>{warning}</li>
-                ))}
-              </ul>
-            )}
             <pre className="m-0 overflow-x-auto rounded border border-line bg-surface-1 p-2.5 text-sm leading-relaxed text-ink">
               {sql}
             </pre>

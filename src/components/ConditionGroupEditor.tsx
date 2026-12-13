@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "@base-ui/react/button";
 import { Checkbox } from "@base-ui/react/checkbox";
-import { Check, Eye, EyeSlash, FolderPlus, Plus, Trash } from "@phosphor-icons/react";
+import { Check, Eye, EyeSlash, FolderPlus, Trash } from "@phosphor-icons/react";
+import { BaseSelect, type SelectOption } from "./ui/BaseSelect.tsx";
 import { SegmentedControl } from "./ui/SegmentedControl.tsx";
 import {
   createDefaultGroup,
@@ -14,7 +15,9 @@ interface ConditionGroupEditorProps<TCondition extends { id: string; kind: "cond
   group: EditorConditionGroup<TCondition>;
   onChange: (nextGroup: EditorConditionGroup<TCondition>) => void;
   onRemove?: () => void;
-  createCondition: () => TCondition;
+  addConditionOptions: ReadonlyArray<SelectOption<string>>;
+  addConditionLabel?: string;
+  createCondition: (selected: string) => TCondition;
   renderCondition: (
     condition: TCondition,
     onUpdate: (nextCondition: TCondition) => void,
@@ -41,6 +44,8 @@ export function ConditionGroupEditor<TCondition extends { id: string; kind: "con
   group,
   onChange,
   onRemove,
+  addConditionOptions,
+  addConditionLabel = "+ 添加条件",
   createCondition,
   renderCondition,
   isRoot = false,
@@ -71,10 +76,11 @@ export function ConditionGroupEditor<TCondition extends { id: string; kind: "con
     onChange({ ...group, disabled: group.disabled ? undefined : true });
   };
 
-  const handleAddCondition = () => {
+  const handleAddCondition = (selected: string) => {
+    if (!selected) return;
     onChange({
       ...group,
-      items: [...group.items, createCondition()],
+      items: [...group.items, createCondition(selected)],
     });
   };
 
@@ -82,7 +88,7 @@ export function ConditionGroupEditor<TCondition extends { id: string; kind: "con
     const nextLogic: Logic = group.logic === "and" ? "or" : "and";
     onChange({
       ...group,
-      items: [...group.items, createDefaultGroup<TCondition>(nextLogic, [createCondition()])],
+      items: [...group.items, createDefaultGroup<TCondition>(nextLogic)],
     });
   };
 
@@ -180,6 +186,8 @@ export function ConditionGroupEditor<TCondition extends { id: string; kind: "con
                   depth={depth + 1}
                   onChange={(nextSubGroup) => handleUpdateChild(index, nextSubGroup)}
                   onRemove={() => handleRemoveChild(index)}
+                  addConditionOptions={addConditionOptions}
+                  addConditionLabel={addConditionLabel}
                   createCondition={createCondition}
                   renderCondition={renderCondition}
                 />
@@ -196,14 +204,14 @@ export function ConditionGroupEditor<TCondition extends { id: string; kind: "con
       )}
 
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-        <Button
-          type="button"
-          onClick={handleAddCondition}
-          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-        >
-          <Plus size={15} />
-          <span>条件</span>
-        </Button>
+        <BaseSelect
+          ariaLabel={addConditionLabel}
+          value=""
+          placeholder={addConditionLabel}
+          options={addConditionOptions}
+          onValueChange={handleAddCondition}
+          className="text-ink-muted"
+        />
 
         <Button
           type="button"
