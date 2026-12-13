@@ -185,7 +185,10 @@ await describe("astToSql / jsonToSql", async () => {
     const result = await conn.runAndReadAll(sql);
     const rows = result.getRowObjectsJson();
 
-    assert.match(sql, /QUALIFY ROW_NUMBER\(\) OVER \(PARTITION BY year ORDER BY score DESC NULLS LAST\) <= 3/);
+    assert.match(
+      sql,
+      /QUALIFY ROW_NUMBER\(\) OVER \(PARTITION BY year ORDER BY score DESC NULLS LAST\) <= 3/,
+    );
     assert.match(sql, /AVG\(score\) OVER \(PARTITION BY year\) > 5/);
     // 2022, 2023, 2024 -> at most 3 per year = 9 rows
     assert.equal(rows.length, 9);
@@ -275,10 +278,7 @@ await describe("astToSql / jsonToSql", async () => {
     // Also verify count query wrapping a WITH CTE subquery works in DuckDB
     const countInner = astToSql(
       {
-        steps: [
-          ast.steps![0],
-          { where: ast.steps![1].where },
-        ],
+        steps: [ast.steps![0], { where: ast.steps![1].where }],
       },
       { select: "1", from: FROM_PARQUET },
     );
@@ -366,7 +366,11 @@ await describe("astToSql / jsonToSql", async () => {
     assert.equal(
       astToSql({
         steps: [
-          { name: "s1", disabled: true, where: { logic: "and", items: [{ field: "type", op: "=", value: 2 }] } },
+          {
+            name: "s1",
+            disabled: true,
+            where: { logic: "and", items: [{ field: "type", op: "=", value: 2 }] },
+          },
           { disabled: true, limit: 10 },
         ],
       }),
@@ -407,13 +411,18 @@ await describe("astToSql / jsonToSql", async () => {
       {
         where: {
           logic: "and",
-          items: [{ field: "sub_type", op: "in", value: ["动画 · TV", "动画 · 剧场版", "动画 · 其他"] }],
+          items: [
+            { field: "sub_type", op: "in", value: ["动画 · TV", "动画 · 剧场版", "动画 · 其他"] },
+          ],
         },
         limit: 10,
       },
       "id, type, platform",
     );
-    assert.match(inAnime.sql, /WHERE \(type = 2 AND \(platform IN \(1, 3\) OR platform IS NULL\)\)/);
+    assert.match(
+      inAnime.sql,
+      /WHERE \(type = 2 AND \(platform IN \(1, 3\) OR platform IS NULL\)\)/,
+    );
     assert.equal(inAnime.rows.length, 10);
 
     const notEq = await runQuery(
@@ -450,10 +459,29 @@ await describe("astToSql / jsonToSql", async () => {
   });
 
   await it("rejects invalid fields, mismatched operators/values, and SQL injection attempts", () => {
-    assert.throws(() => jsonToSql({ where: { logic: "and", items: [{ field: "id; DROP TABLE subject", op: "=", value: 1 }] } }));
-    assert.throws(() => jsonToSql({ where: { logic: "and", items: [{ field: "score", op: "contains", value: "8" }] } }));
-    assert.throws(() => jsonToSql({ where: { logic: "and", items: [{ field: "date", op: "=", value: "2023-02-30" }] } }));
-    assert.throws(() => jsonToSql({ qualify: { logic: "and", items: [{ window: { fn: "row_number", field: "score" }, op: "<=", value: 5 }] } }));
+    assert.throws(() =>
+      jsonToSql({
+        where: { logic: "and", items: [{ field: "id; DROP TABLE subject", op: "=", value: 1 }] },
+      }),
+    );
+    assert.throws(() =>
+      jsonToSql({
+        where: { logic: "and", items: [{ field: "score", op: "contains", value: "8" }] },
+      }),
+    );
+    assert.throws(() =>
+      jsonToSql({
+        where: { logic: "and", items: [{ field: "date", op: "=", value: "2023-02-30" }] },
+      }),
+    );
+    assert.throws(() =>
+      jsonToSql({
+        qualify: {
+          logic: "and",
+          items: [{ window: { fn: "row_number", field: "score" }, op: "<=", value: 5 }],
+        },
+      }),
+    );
     assert.throws(() => jsonToSql({ limit: -1 }));
     assert.throws(() => jsonToSql({ steps: [] }));
     assert.throws(() => jsonToSql({ steps: [{ name: "bad name; DROP TABLE subject" }, {}] }));

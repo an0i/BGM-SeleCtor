@@ -109,9 +109,7 @@ export function SubjectDetailDialog({
                   <Dialog.Title className="m-0 text-base font-medium leading-snug text-ink">
                     {title}
                   </Dialog.Title>
-                  {subtitle && (
-                    <div className="mt-0.5 text-sm text-ink-subtle">{subtitle}</div>
-                  )}
+                  {subtitle && <div className="mt-0.5 text-sm text-ink-subtle">{subtitle}</div>}
                 </div>
                 <Dialog.Close
                   aria-label="关闭"
@@ -214,9 +212,7 @@ export function SubjectDetailDialog({
                       className="flex flex-col rounded bg-surface-2 px-2 py-1.5 text-ink-muted"
                     >
                       <span className="text-ink-subtle">{label}</span>
-                      <span className="text-sm font-medium text-ink">
-                        {count.toLocaleString()}
-                      </span>
+                      <span className="text-sm font-medium text-ink">{count.toLocaleString()}</span>
                       <span className="text-ink-subtle">{pct(count, row.favorite_total)}</span>
                     </div>
                   );

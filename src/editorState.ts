@@ -239,7 +239,19 @@ export function getOperatorsForWindowType(
   const ops = OPERATORS_BY_TYPE[resultType] as readonly Operator[];
   const preferredOrder =
     resultType === "number"
-      ? (["<=", "<", "=", "!=", ">", ">=", "between", "in", "not_in", "is_null", "is_not_null"] as const)
+      ? ([
+          "<=",
+          "<",
+          "=",
+          "!=",
+          ">",
+          ">=",
+          "between",
+          "in",
+          "not_in",
+          "is_null",
+          "is_not_null",
+        ] as const)
       : ops;
   return preferredOrder.map((op) => ({ value: op, label: OPERATOR_LABELS[op] }));
 }
@@ -302,9 +314,7 @@ export function createDefaultWhereCondition(field: FieldName = "type"): EditorWh
   };
 }
 
-export function createDefaultQualifyCondition(
-  fn: WindowFn = "row_number",
-): EditorQualifyCondition {
+export function createDefaultQualifyCondition(fn: WindowFn = "row_number"): EditorQualifyCondition {
   const fnMeta = WINDOW_FN_MAP[fn];
   const field: ScalarFieldName | undefined = fnMeta.needsField ? "score" : undefined;
   const resultType = getWindowResultType({ fn, field });

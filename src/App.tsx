@@ -7,11 +7,7 @@ import { FilterControls } from "./components/FilterControls.tsx";
 import { ShareDialog } from "./components/ShareDialog.tsx";
 import { SubjectList, type SubjectStats } from "./components/SubjectList.tsx";
 import { buildStatsSql, runSql, type SubjectRow, type SubjectStatsRow } from "./db.ts";
-import {
-  astToEditorState,
-  editorStateToAst,
-  type EditorQueryState,
-} from "./editorState.ts";
+import { astToEditorState, editorStateToAst, type EditorQueryState } from "./editorState.ts";
 import { loadInitialState, type InitialAppState } from "./initialState.ts";
 import { astToSql, astToUrl, type QueryAst } from "./query/index.ts";
 

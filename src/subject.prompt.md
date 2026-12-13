@@ -12,40 +12,40 @@
 
 ### 表结构、取值范围与数据分布
 
-| 字段名 | 数据库类型 | 查询类型 | 中文名 | 空值/空数组率 | 范围与数据分布 | 说明 |
-| --- | --- | --- | --- | --- | --- | --- |
-| `id` | `UINTEGER` | `number` | 条目 ID | 0% | 范围 1 ~ 737695；P10 12071；P25 67399；P50 249380；P75 555830；P90 657596；P99 719467；均值 299331.62 | Bangumi 条目 ID |
-| `type` | `UTINYINT` | `number` | 条目类型 | 0% | 1(书籍): 15,889，4(游戏): 14,583，3(音乐): 11,397，2(动画): 11,199，6(三次元): 4,935 | 条目类型枚举：1=书籍, 2=动画, 3=音乐, 4=游戏, 6=三次元 |
-| `name` | `VARCHAR` | `string` | 原名 | 0% | 唯一值 54,876；字符长度 1 ~ 395（P50 12） | 原名 |
-| `name_cn` | `VARCHAR` | `string` | 中文名 | 43.3% | 唯一值 30,579；字符长度 1 ~ 75（P50 7） | 中文名（缺失率较高，按标题搜索建议用 OR 同时匹配 name 与 name_cn） |
-| `platform` | `USMALLINT` | `number` | 平台 | 20.7% | 4001: 14,481，1001: 10,807，1: 6,721，1002: 4,782，2: 3,437，3: 2,201，5: 1,405，6002: 1,314 等共 19 种 | 平台编号（需结合 type 理解；NULL 表示其他） |
-| `nsfw` | `BOOLEAN` | `boolean` | NSFW | 0% | false: 49,558 (85.4%)；true: 8,445 (14.6%) | 是否 NSFW / R18（false=全年龄, true=NSFW） |
-| `tags` | `STRUCT("name" VARCHAR, count BIGINT)[]` | `tag_list` | 标签 | 空数组 4.1% | 元素数 0 ~ 11（P50 11，P90 11）；去重标签 49,248 个 | 用户标签数组 [{ name, count }]，筛选时直接传标签名字符串（精确匹配 name） |
-| `meta_tags` | `VARCHAR[]` | `string_list` | 公共标签 | 空数组 34.5% | 元素数 0 ~ 18（P50 3，P90 5）；去重标签 258 个 | Bangumi 公共标签字符串数组（精确匹配，约 1/3 条目为空数组） |
-| `score` | `DOUBLE` | `number` | 评分 | 10.0% | 范围 1 ~ 10；P10 5.3；P25 6；P50 6.8；P75 7.4；P90 8；P99 8.8；均值 6.67 | 综合评分（0~10 浮点数，可为空） |
-| `score_1` | `UINTEGER` | `number` | 1 分人数 | 0% | 范围 0 ~ 3,371；P10 0；P25 0；P50 0；P75 1；P90 3；P99 34；均值 2.29 |  |
-| `score_2` | `UINTEGER` | `number` | 2 分人数 | 0% | 范围 0 ~ 2,209；P10 0；P25 0；P50 0；P75 1；P90 3；P99 31；均值 1.91 |  |
-| `score_3` | `UINTEGER` | `number` | 3 分人数 | 0% | 范围 0 ~ 3,814；P10 0；P25 0；P50 0；P75 1；P90 6；P99 65；均值 3.94 |  |
-| `score_4` | `UINTEGER` | `number` | 4 分人数 | 0% | 范围 0 ~ 5,417；P10 0；P25 0；P50 1；P75 4；P90 17；P99 174；均值 9.85 |  |
-| `score_5` | `UINTEGER` | `number` | 5 分人数 | 0% | 范围 0 ~ 3,562；P10 0；P25 0；P50 3；P75 11；P90 47；P99 447；均值 25.17 |  |
-| `score_6` | `UINTEGER` | `number` | 6 分人数 | 0% | 范围 0 ~ 6,525；P10 0；P25 2；P50 8；P75 26；P90 111；P99 1,142；均值 62.92 |  |
-| `score_7` | `UINTEGER` | `number` | 7 分人数 | 0% | 范围 0 ~ 10,421；P10 0；P25 2；P50 12；P75 36；P90 142；P99 2,037；均值 100.19 |  |
-| `score_8` | `UINTEGER` | `number` | 8 分人数 | 0% | 范围 0 ~ 14,703；P10 0；P25 1；P50 8；P75 26；P90 103；P99 1,948；均值 92.29 |  |
-| `score_9` | `UINTEGER` | `number` | 9 分人数 | 0% | 范围 0 ~ 15,305；P10 0；P25 0；P50 1；P75 7；P90 30；P99 667；均值 36.41 |  |
-| `score_10` | `UINTEGER` | `number` | 10 分人数 | 0% | 范围 0 ~ 17,503；P10 0；P25 0；P50 1；P75 4；P90 18；P99 359；均值 20.67 |  |
-| `score_total` | `UINTEGER` | `number` | 评分人数 | 0% | 范围 0 ~ 41,912；P10 0；P25 21；P50 43；P75 135；P90 539；P99 6,533；均值 355.63 | 评分总人数（score_1 ~ score_10 之和） |
-| `rank` | `UINTEGER` | `number` | 排名 | 24.1% | 范围 1 ~ 11,038；P10 880；P25 2,200；P50 4,583；P75 7,333；P90 9,295；P99 10,688；均值 4838.89 | 站内排名（各 type 内独立排名，越小越靠前，无排名为 NULL） |
-| `date` | `DATE` | `date` | 日期 | 1.7% | 范围 1719-04-25 ~ 2069-04-20；P10 2005-07-06；P25 2011-10-26；P50 2018-07-02；P75 2025-12-29；P90 2026-07-18 | 发售/放送日期（ISO YYYY-MM-DD，含少量早期/远期占位日期） |
-| `year` | `USMALLINT` | `number` | 年份 | 1.7% | 范围 1719 ~ 2069；P10 2005；P25 2011；P50 2018；P75 2025；P90 2026；P99 2026；均值 2016.5 | 年份（由 date 派生） |
-| `month` | `UTINYINT` | `number` | 月份 | 1.7% | 范围 1 ~ 12；P10 2；P25 4；P50 7；P75 10；P90 11；P99 12；均值 6.51 | 月份 1~12（由 date 派生） |
-| `favorite_wish` | `UINTEGER` | `number` | 想看 | 0% | 范围 0 ~ 13,829；P10 0；P25 2；P50 14；P75 77；P90 285；P99 2,376；均值 143.28 |  |
-| `favorite_done` | `UINTEGER` | `number` | 看过 | 0% | 范围 0 ~ 69,020；P10 1；P25 25；P50 63；P75 198；P90 815；P99 10,804；均值 568.19 |  |
-| `favorite_doing` | `UINTEGER` | `number` | 在看 | 0% | 范围 0 ~ 20,730；P10 0；P25 1；P50 4；P75 18；P90 76；P99 1,069；均值 56.34 |  |
-| `favorite_on_hold` | `UINTEGER` | `number` | 搁置 | 0% | 范围 0 ~ 4,509；P10 0；P25 0；P50 3；P75 13；P90 54；P99 581；均值 30.8 |  |
-| `favorite_dropped` | `UINTEGER` | `number` | 抛弃 | 0% | 范围 0 ~ 4,474；P10 0；P25 0；P50 3；P75 13；P90 42；P99 499；均值 26.56 |  |
-| `favorite_total` | `UINTEGER` | `number` | 收藏人数 | 0% | 范围 1 ~ 82,371；P10 2；P25 37；P50 103；P75 338；P90 1,325；P99 15,221；均值 825.18 | 收藏总人数（wish/done/doing/on_hold/dropped 之和） |
-| `series` | `BOOLEAN` | `boolean` | 系列 | 0% | false: 50,448 (87.0%)；true: 7,555 (13.0%) | 是否为系列条目（如漫画单行本系列） |
-| `sub_type` | *(虚拟字段)* | `string` | 细分类型 | 19.6% | 游戏 · 游戏: 14,481，书籍 · 漫画: 10,807，动画 · TV: 4,930，书籍 · 小说: 4,782，动画 · OVA: 2,548，动画 · 剧场版: 1,867，三次元 · 日剧: 1,791，动画 · WEB: 1,405 等共 26 种 | 虚拟派生字段，按 (type, platform) 映射为「条目类型 · 细分类型」，音乐(3) 为 NULL |
+| 字段名             | 数据库类型                               | 查询类型      | 中文名    | 空值/空数组率 | 范围与数据分布                                                                                                                                                              | 说明                                                                             |
+| ------------------ | ---------------------------------------- | ------------- | --------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `id`               | `UINTEGER`                               | `number`      | 条目 ID   | 0%            | 范围 1 ~ 737695；P10 12071；P25 67399；P50 249380；P75 555830；P90 657596；P99 719467；均值 299331.62                                                                       | Bangumi 条目 ID                                                                  |
+| `type`             | `UTINYINT`                               | `number`      | 条目类型  | 0%            | 1(书籍): 15,889，4(游戏): 14,583，3(音乐): 11,397，2(动画): 11,199，6(三次元): 4,935                                                                                        | 条目类型枚举：1=书籍, 2=动画, 3=音乐, 4=游戏, 6=三次元                           |
+| `name`             | `VARCHAR`                                | `string`      | 原名      | 0%            | 唯一值 54,876；字符长度 1 ~ 395（P50 12）                                                                                                                                   | 原名                                                                             |
+| `name_cn`          | `VARCHAR`                                | `string`      | 中文名    | 43.3%         | 唯一值 30,579；字符长度 1 ~ 75（P50 7）                                                                                                                                     | 中文名（缺失率较高，按标题搜索建议用 OR 同时匹配 name 与 name_cn）               |
+| `platform`         | `USMALLINT`                              | `number`      | 平台      | 20.7%         | 4001: 14,481，1001: 10,807，1: 6,721，1002: 4,782，2: 3,437，3: 2,201，5: 1,405，6002: 1,314 等共 19 种                                                                     | 平台编号（需结合 type 理解；NULL 表示其他）                                      |
+| `nsfw`             | `BOOLEAN`                                | `boolean`     | NSFW      | 0%            | false: 49,558 (85.4%)；true: 8,445 (14.6%)                                                                                                                                  | 是否 NSFW / R18（false=全年龄, true=NSFW）                                       |
+| `tags`             | `STRUCT("name" VARCHAR, count BIGINT)[]` | `tag_list`    | 标签      | 空数组 4.1%   | 元素数 0 ~ 11（P50 11，P90 11）；去重标签 49,248 个                                                                                                                         | 用户标签数组 [{ name, count }]，筛选时直接传标签名字符串（精确匹配 name）        |
+| `meta_tags`        | `VARCHAR[]`                              | `string_list` | 公共标签  | 空数组 34.5%  | 元素数 0 ~ 18（P50 3，P90 5）；去重标签 258 个                                                                                                                              | Bangumi 公共标签字符串数组（精确匹配，约 1/3 条目为空数组）                      |
+| `score`            | `DOUBLE`                                 | `number`      | 评分      | 10.0%         | 范围 1 ~ 10；P10 5.3；P25 6；P50 6.8；P75 7.4；P90 8；P99 8.8；均值 6.67                                                                                                    | 综合评分（0~10 浮点数，可为空）                                                  |
+| `score_1`          | `UINTEGER`                               | `number`      | 1 分人数  | 0%            | 范围 0 ~ 3,371；P10 0；P25 0；P50 0；P75 1；P90 3；P99 34；均值 2.29                                                                                                        |                                                                                  |
+| `score_2`          | `UINTEGER`                               | `number`      | 2 分人数  | 0%            | 范围 0 ~ 2,209；P10 0；P25 0；P50 0；P75 1；P90 3；P99 31；均值 1.91                                                                                                        |                                                                                  |
+| `score_3`          | `UINTEGER`                               | `number`      | 3 分人数  | 0%            | 范围 0 ~ 3,814；P10 0；P25 0；P50 0；P75 1；P90 6；P99 65；均值 3.94                                                                                                        |                                                                                  |
+| `score_4`          | `UINTEGER`                               | `number`      | 4 分人数  | 0%            | 范围 0 ~ 5,417；P10 0；P25 0；P50 1；P75 4；P90 17；P99 174；均值 9.85                                                                                                      |                                                                                  |
+| `score_5`          | `UINTEGER`                               | `number`      | 5 分人数  | 0%            | 范围 0 ~ 3,562；P10 0；P25 0；P50 3；P75 11；P90 47；P99 447；均值 25.17                                                                                                    |                                                                                  |
+| `score_6`          | `UINTEGER`                               | `number`      | 6 分人数  | 0%            | 范围 0 ~ 6,525；P10 0；P25 2；P50 8；P75 26；P90 111；P99 1,142；均值 62.92                                                                                                 |                                                                                  |
+| `score_7`          | `UINTEGER`                               | `number`      | 7 分人数  | 0%            | 范围 0 ~ 10,421；P10 0；P25 2；P50 12；P75 36；P90 142；P99 2,037；均值 100.19                                                                                              |                                                                                  |
+| `score_8`          | `UINTEGER`                               | `number`      | 8 分人数  | 0%            | 范围 0 ~ 14,703；P10 0；P25 1；P50 8；P75 26；P90 103；P99 1,948；均值 92.29                                                                                                |                                                                                  |
+| `score_9`          | `UINTEGER`                               | `number`      | 9 分人数  | 0%            | 范围 0 ~ 15,305；P10 0；P25 0；P50 1；P75 7；P90 30；P99 667；均值 36.41                                                                                                    |                                                                                  |
+| `score_10`         | `UINTEGER`                               | `number`      | 10 分人数 | 0%            | 范围 0 ~ 17,503；P10 0；P25 0；P50 1；P75 4；P90 18；P99 359；均值 20.67                                                                                                    |                                                                                  |
+| `score_total`      | `UINTEGER`                               | `number`      | 评分人数  | 0%            | 范围 0 ~ 41,912；P10 0；P25 21；P50 43；P75 135；P90 539；P99 6,533；均值 355.63                                                                                            | 评分总人数（score_1 ~ score_10 之和）                                            |
+| `rank`             | `UINTEGER`                               | `number`      | 排名      | 24.1%         | 范围 1 ~ 11,038；P10 880；P25 2,200；P50 4,583；P75 7,333；P90 9,295；P99 10,688；均值 4838.89                                                                              | 站内排名（各 type 内独立排名，越小越靠前，无排名为 NULL）                        |
+| `date`             | `DATE`                                   | `date`        | 日期      | 1.7%          | 范围 1719-04-25 ~ 2069-04-20；P10 2005-07-06；P25 2011-10-26；P50 2018-07-02；P75 2025-12-29；P90 2026-07-18                                                                | 发售/放送日期（ISO YYYY-MM-DD，含少量早期/远期占位日期）                         |
+| `year`             | `USMALLINT`                              | `number`      | 年份      | 1.7%          | 范围 1719 ~ 2069；P10 2005；P25 2011；P50 2018；P75 2025；P90 2026；P99 2026；均值 2016.5                                                                                   | 年份（由 date 派生）                                                             |
+| `month`            | `UTINYINT`                               | `number`      | 月份      | 1.7%          | 范围 1 ~ 12；P10 2；P25 4；P50 7；P75 10；P90 11；P99 12；均值 6.51                                                                                                         | 月份 1~12（由 date 派生）                                                        |
+| `favorite_wish`    | `UINTEGER`                               | `number`      | 想看      | 0%            | 范围 0 ~ 13,829；P10 0；P25 2；P50 14；P75 77；P90 285；P99 2,376；均值 143.28                                                                                              |                                                                                  |
+| `favorite_done`    | `UINTEGER`                               | `number`      | 看过      | 0%            | 范围 0 ~ 69,020；P10 1；P25 25；P50 63；P75 198；P90 815；P99 10,804；均值 568.19                                                                                           |                                                                                  |
+| `favorite_doing`   | `UINTEGER`                               | `number`      | 在看      | 0%            | 范围 0 ~ 20,730；P10 0；P25 1；P50 4；P75 18；P90 76；P99 1,069；均值 56.34                                                                                                 |                                                                                  |
+| `favorite_on_hold` | `UINTEGER`                               | `number`      | 搁置      | 0%            | 范围 0 ~ 4,509；P10 0；P25 0；P50 3；P75 13；P90 54；P99 581；均值 30.8                                                                                                     |                                                                                  |
+| `favorite_dropped` | `UINTEGER`                               | `number`      | 抛弃      | 0%            | 范围 0 ~ 4,474；P10 0；P25 0；P50 3；P75 13；P90 42；P99 499；均值 26.56                                                                                                    |                                                                                  |
+| `favorite_total`   | `UINTEGER`                               | `number`      | 收藏人数  | 0%            | 范围 1 ~ 82,371；P10 2；P25 37；P50 103；P75 338；P90 1,325；P99 15,221；均值 825.18                                                                                        | 收藏总人数（wish/done/doing/on_hold/dropped 之和）                               |
+| `series`           | `BOOLEAN`                                | `boolean`     | 系列      | 0%            | false: 50,448 (87.0%)；true: 7,555 (13.0%)                                                                                                                                  | 是否为系列条目（如漫画单行本系列）                                               |
+| `sub_type`         | _(虚拟字段)_                             | `string`      | 细分类型  | 19.6%         | 游戏 · 游戏: 14,481，书籍 · 漫画: 10,807，动画 · TV: 4,930，书籍 · 小说: 4,782，动画 · OVA: 2,548，动画 · 剧场版: 1,867，三次元 · 日剧: 1,791，动画 · WEB: 1,405 等共 26 种 | 虚拟派生字段，按 (type, platform) 映射为「条目类型 · 细分类型」，音乐(3) 为 NULL |
 
 > 标量字段（可用于 `orderBy`、`window.field`、`window.partitionBy`、`window.orderBy`）：共 30 个（即全部可查询字段中排除 `tags`、`meta_tags`）。设定「高分 / 热门 / 冷门 / 近年」等模糊阈值时，请参考上表分位数（P10~P99）给出合理区间。
 
@@ -76,48 +76,48 @@ type AggWindowFn = "count" | "sum" | "avg" | "min" | "max";
 type WindowFn = RankWindowFn | AggWindowFn;
 
 interface OrderByItem {
-  field: ScalarFieldName;       // 仅支持标量字段（不能是 tags / meta_tags）
-  direction?: SortDirection;    // 默认 "asc"
-  nulls?: NullsOrder;           // 可空字段建议 "last"
+  field: ScalarFieldName; // 仅支持标量字段（不能是 tags / meta_tags）
+  direction?: SortDirection; // 默认 "asc"
+  nulls?: NullsOrder; // 可空字段建议 "last"
   disabled?: boolean;
 }
 
 interface WindowExpr {
   fn: WindowFn;
-  field?: ScalarFieldName;      // 见下方窗口函数规则
+  field?: ScalarFieldName; // 见下方窗口函数规则
   partitionBy?: ScalarFieldName[];
   orderBy?: OrderByItem[];
 }
 
 interface WhereCondition {
   field: FieldName;
-  op: Operator;                 // 必须属于该字段查询类型允许的操作符
+  op: Operator; // 必须属于该字段查询类型允许的操作符
   value?: number | string | boolean | Array<number | string | boolean>;
   disabled?: boolean;
 }
 
 interface QualifyCondition {
   window: WindowExpr;
-  op: Operator;                 // 按窗口函数结果类型校验
+  op: Operator; // 按窗口函数结果类型校验
   value?: number | string | boolean | Array<number | string | boolean>;
   disabled?: boolean;
 }
 
 interface ConditionGroup<T> {
-  logic: Logic;                 // "and" | "or"
-  not?: boolean;                // 为 true 时对整个条件组取反 NOT (...)
+  logic: Logic; // "and" | "or"
+  not?: boolean; // 为 true 时对整个条件组取反 NOT (...)
   disabled?: boolean;
   items: Array<T | ConditionGroup<T>>; // 可任意层级嵌套
 }
 
 interface QueryStep {
-  name?: string;                // 非最后一步的 CTE 名称：/^[a-zA-Z_][a-zA-Z0-9_]*$/，不能为 "subject"
+  name?: string; // 非最后一步的 CTE 名称：/^[a-zA-Z_][a-zA-Z0-9_]*$/，不能为 "subject"
   disabled?: boolean;
   where?: ConditionGroup<WhereCondition>;
   qualify?: ConditionGroup<QualifyCondition>;
   orderBy?: OrderByItem[];
-  limit?: number;               // 非负整数
-  offset?: number;              // 非负整数
+  limit?: number; // 非负整数
+  offset?: number; // 非负整数
 }
 
 // 顶层二选一：单步查询（直接使用 where/qualify/orderBy/limit/offset）
@@ -134,14 +134,14 @@ interface QueryAst {
 
 ### 各查询类型允许的操作符
 
-| 查询类型 | 允许的操作符 (`op`) |
-| --- | --- |
-| `number` | `"="`, `"!="`, `">"`, `">="`, `"<"`, `"<="`, `"between"`, `"in"`, `"not_in"`, `"is_null"`, `"is_not_null"` |
-| `date` | `"="`, `"!="`, `">"`, `">="`, `"<"`, `"<="`, `"between"`, `"is_null"`, `"is_not_null"` |
-| `string` | `"="`, `"!="`, `"contains"`, `"not_contains"`, `"starts_with"`, `"ends_with"`, `"in"`, `"not_in"`, `"is_null"`, `"is_not_null"` |
-| `boolean` | `"="`, `"!="`, `"is_null"`, `"is_not_null"` |
-| `string_list` | `"has"`, `"not_has"`, `"has_any"`, `"has_all"`, `"is_empty"`, `"is_not_empty"` |
-| `tag_list` | `"has"`, `"not_has"`, `"has_any"`, `"has_all"`, `"is_empty"`, `"is_not_empty"` |
+| 查询类型      | 允许的操作符 (`op`)                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `number`      | `"="`, `"!="`, `">"`, `">="`, `"<"`, `"<="`, `"between"`, `"in"`, `"not_in"`, `"is_null"`, `"is_not_null"`                      |
+| `date`        | `"="`, `"!="`, `">"`, `">="`, `"<"`, `"<="`, `"between"`, `"is_null"`, `"is_not_null"`                                          |
+| `string`      | `"="`, `"!="`, `"contains"`, `"not_contains"`, `"starts_with"`, `"ends_with"`, `"in"`, `"not_in"`, `"is_null"`, `"is_not_null"` |
+| `boolean`     | `"="`, `"!="`, `"is_null"`, `"is_not_null"`                                                                                     |
+| `string_list` | `"has"`, `"not_has"`, `"has_any"`, `"has_all"`, `"is_empty"`, `"is_not_empty"`                                                  |
+| `tag_list`    | `"has"`, `"not_has"`, `"has_any"`, `"has_all"`, `"is_empty"`, `"is_not_empty"`                                                  |
 
 ### 严格校验规则（必须遵守，否则无法解析）
 
@@ -173,10 +173,7 @@ interface QueryAst {
       {
         "field": "sub_type",
         "op": "in",
-        "value": [
-          "动画 · TV",
-          "动画 · 剧场版"
-        ]
+        "value": ["动画 · TV", "动画 · 剧场版"]
       },
       {
         "field": "nsfw",
@@ -204,18 +201,12 @@ interface QueryAst {
           {
             "field": "meta_tags",
             "op": "has_any",
-            "value": [
-              "原创",
-              "科幻"
-            ]
+            "value": ["原创", "科幻"]
           },
           {
             "field": "tags",
             "op": "has_any",
-            "value": [
-              "悬疑",
-              "奇幻"
-            ]
+            "value": ["悬疑", "奇幻"]
           }
         ]
       }
@@ -255,10 +246,7 @@ interface QueryAst {
           {
             "field": "year",
             "op": "between",
-            "value": [
-              2020,
-              2025
-            ]
+            "value": [2020, 2025]
           },
           {
             "field": "rank",
@@ -272,9 +260,7 @@ interface QueryAst {
           {
             "window": {
               "fn": "row_number",
-              "partitionBy": [
-                "year"
-              ],
+              "partitionBy": ["year"],
               "orderBy": [
                 {
                   "field": "rank",
@@ -376,10 +362,7 @@ interface QueryAst {
         "count": 4
       }
     ],
-    "meta_tags": [
-      "PC",
-      "R18"
-    ],
+    "meta_tags": ["PC", "R18"],
     "score": 7.2,
     "score_1": 0,
     "score_2": 0,
@@ -457,10 +440,7 @@ interface QueryAst {
         "count": 5
       }
     ],
-    "meta_tags": [
-      "TV",
-      "中国"
-    ],
+    "meta_tags": ["TV", "中国"],
     "score": 5.8,
     "score_1": 0,
     "score_2": 2,
@@ -538,16 +518,7 @@ interface QueryAst {
         "count": 11
       }
     ],
-    "meta_tags": [
-      "Android",
-      "Galgame",
-      "NS",
-      "PC",
-      "PS4",
-      "PS5",
-      "iOS",
-      "游戏"
-    ],
+    "meta_tags": ["Android", "Galgame", "NS", "PC", "PS4", "PS5", "iOS", "游戏"],
     "score": 6.8,
     "score_1": 2,
     "score_2": 3,
@@ -625,13 +596,7 @@ interface QueryAst {
         "count": 2
       }
     ],
-    "meta_tags": [
-      "日本",
-      "漫画",
-      "少女",
-      "系列",
-      "已完结"
-    ],
+    "meta_tags": ["日本", "漫画", "少女", "系列", "已完结"],
     "score": 7.3,
     "score_1": 0,
     "score_2": 0,
@@ -709,15 +674,7 @@ interface QueryAst {
         "count": 23
       }
     ],
-    "meta_tags": [
-      "美国",
-      "奇幻",
-      "动作",
-      "电影",
-      "欧美",
-      "漫画改",
-      "冒险"
-    ],
+    "meta_tags": ["美国", "奇幻", "动作", "电影", "欧美", "漫画改", "冒险"],
     "score": 6.9,
     "score_1": 0,
     "score_2": 0,
@@ -747,7 +704,7 @@ interface QueryAst {
 
 ## 5. 输出要求
 
-- 仅输出一个可直接解析的合法 JSON 对象，并用 ```` ```json ```` 代码块包裹（禁止注释和尾随逗号）。
+- 仅输出一个可直接解析的合法 JSON 对象，并用 ` ```json ` 代码块包裹（禁止注释和尾随逗号）。
 - 输出前逐项自检：字段名是否存在、操作符是否允许、值类型与数组长度是否合法、窗口函数 `field` 是否合规、是否混用了 `steps` 与顶层查询字段。
 - 若用户需求包含当前 Schema 无法直接表达的运算（例如两列相除计算比例、自定义聚合输出列等），请先简短说明限制，再给出最接近的合法查询 JSON。
 

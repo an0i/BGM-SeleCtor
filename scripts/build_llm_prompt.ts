@@ -234,7 +234,10 @@ function fmtNum(value: number | null, isFloat = false, plainInt = false): string
   return plainInt ? String(rounded) : rounded.toLocaleString("en-US");
 }
 
-function formatStatsSummary(stats: DbColumnStats | undefined, totalRows: number): {
+function formatStatsSummary(
+  stats: DbColumnStats | undefined,
+  totalRows: number,
+): {
   nullCell: string;
   distCell: string;
 } {
@@ -539,7 +542,7 @@ interface QueryAst {
       "",
       "### 常见标签分布参考（精确匹配用）",
       "",
-      "注意 `meta_tags`（官方公共标签，如 `\"漫画改\"`、`\"小说改\"`）与 `tags`（用户标签，如 `\"漫改\"`、`\"轻小说\"`）的命名习惯差异：",
+      '注意 `meta_tags`（官方公共标签，如 `"漫画改"`、`"小说改"`）与 `tags`（用户标签，如 `"漫改"`、`"轻小说"`）的命名习惯差异：',
       "",
       topTagsSection,
     );
@@ -560,19 +563,19 @@ interface QueryAst {
     "### 严格校验规则（必须遵守，否则无法解析）",
     "",
     "1. **顶层互斥**：不能同时在顶层出现 `steps` 与 `where`/`qualify`/`orderBy`/`limit`/`offset`。单步查询用顶层字段；需要分阶段筛选/窗口后再过滤时使用 `steps`（至少 1 步）。",
-    "2. **CTE 命名**：`steps` 中非最后一步若填写 `name`，必须匹配 `/^[a-zA-Z_][a-zA-Z0-9_]*$/`，不能是 `\"subject\"`（不区分大小写），且各非最后一步不能重名。",
-    "3. **空操作数操作符**：`is_null`、`is_not_null`、`is_empty`、`is_not_empty` **必须省略 `value` 属性**（不要写 `\"value\": null` 或 `\"value\": \"\"`）。",
-    "4. **`between` 值格式**：`value` 必须是长度为 2 的数组 `[start, end]`，两个元素都符合该字段标量类型（如 `[2020, 2025]` 或 `[\"2023-01-01\", \"2023-12-31\"]`）。",
+    '2. **CTE 命名**：`steps` 中非最后一步若填写 `name`，必须匹配 `/^[a-zA-Z_][a-zA-Z0-9_]*$/`，不能是 `"subject"`（不区分大小写），且各非最后一步不能重名。',
+    '3. **空操作数操作符**：`is_null`、`is_not_null`、`is_empty`、`is_not_empty` **必须省略 `value` 属性**（不要写 `"value": null` 或 `"value": ""`）。',
+    '4. **`between` 值格式**：`value` 必须是长度为 2 的数组 `[start, end]`，两个元素都符合该字段标量类型（如 `[2020, 2025]` 或 `["2023-01-01", "2023-12-31"]`）。',
     "5. **数组操作符**：`in`、`not_in`、`has_any`、`has_all` 的 `value` 必须是**非空数组**，元素符合该字段标量类型。",
     "6. **单值操作符**：`=`、`!=`、`>`、`>=`、`<`、`<=`、`contains`、`not_contains`、`starts_with`、`ends_with`、`has`、`not_has` 的 `value` 必须是单个标量值（不能是数组）。",
-    "7. **值类型严格匹配**：`number` 必须用 JSON 数字（不要加引号）；`boolean` 必须用 `true`/`false`；`date` 必须是合法的 ISO 日期字符串 `\"YYYY-MM-DD\"`；`limit` 和 `offset` 必须是非负整数。",
+    '7. **值类型严格匹配**：`number` 必须用 JSON 数字（不要加引号）；`boolean` 必须用 `true`/`false`；`date` 必须是合法的 ISO 日期字符串 `"YYYY-MM-DD"`；`limit` 和 `offset` 必须是非负整数。',
     "8. **字符串与标签匹配语义**：`name`/`name_cn` 的 `contains`/`not_contains`/`starts_with`/`ends_with` 使用不区分大小写的模糊匹配（`ILIKE`）；`tags`/`meta_tags` 的 `has`/`not_has`/`has_any`/`has_all` 为**标签名精确匹配**。",
     "9. **窗口函数（`qualify`）规则**：",
     `   - 排名函数（${RANK_WINDOW_FNS.map((fn) => `\`${fn}\``).join("、")}）：**禁止**传 \`field\`，结果类型为 \`number\`。`,
     "   - `count`：`field` 可选（省略即 `COUNT(*)`），结果类型为 `number`。",
     "   - `sum`、`avg`：**必须**传 `number` 类型的 `field`，结果类型为 `number`。",
     "   - `min`、`max`：**必须**传标量 `field`，结果类型与该 `field` 类型一致。",
-    "10. **排序与空值**：`rank` 越小越好（升序）、`score` 越高越好（降序）；按 `rank`、`score`、`date`、`year` 等可空字段排序时建议显式加上 `\"nulls\": \"last\"`。",
+    '10. **排序与空值**：`rank` 越小越好（升序）、`score` 越高越好（降序）；按 `rank`、`score`、`date`、`year` 等可空字段排序时建议显式加上 `"nulls": "last"`。',
     "11. **清洁输出**：不要生成空条件组或未要求的 `disabled: true`。",
     "",
     "## 3. 查询 JSON 示例",

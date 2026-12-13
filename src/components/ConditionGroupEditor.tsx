@@ -123,7 +123,9 @@ export function ConditionGroupEditor<TCondition extends { id: string; kind: "con
           </span>
         )}
 
-        <div className={`inline-flex flex-wrap items-center gap-1.5 ${group.disabled ? "opacity-45" : ""}`}>
+        <div
+          className={`inline-flex flex-wrap items-center gap-1.5 ${group.disabled ? "opacity-45" : ""}`}
+        >
           <SegmentedControl
             ariaLabel="逻辑连接符"
             value={group.logic}

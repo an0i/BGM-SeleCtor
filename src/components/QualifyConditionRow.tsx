@@ -106,10 +106,7 @@ export function QualifyConditionRow({ condition, onChange, onRemove }: QualifyCo
     const nextMeta = WINDOW_FN_MAP[nextFn];
     let nextField: ScalarFieldName | undefined;
     if (nextMeta.needsField) {
-      if (
-        condition.field &&
-        (!nextMeta.numericOnly || FIELDS[condition.field].type === "number")
-      ) {
+      if (condition.field && (!nextMeta.numericOnly || FIELDS[condition.field].type === "number")) {
         nextField = condition.field;
       } else {
         nextField = "score";
@@ -186,95 +183,97 @@ export function QualifyConditionRow({ condition, onChange, onRemove }: QualifyCo
 
       {/* 3. 最后筛选窗口计算结果 */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className={`inline-flex flex-wrap items-center gap-1.5 ${isDisabled ? "opacity-45" : ""}`}>
+        <div
+          className={`inline-flex flex-wrap items-center gap-1.5 ${isDisabled ? "opacity-45" : ""}`}
+        >
           <span className="text-sm text-ink-muted">保留</span>
-        <BaseSelect<WindowFn>
-          ariaLabel="窗口函数"
-          variant="muted"
-          value={condition.fn}
-          options={WINDOW_FUNC_SELECT_OPTIONS}
-          onValueChange={handleFnChange}
-        />
-
-        {(fnMeta.needsField || fnMeta.optionalField) && (
-          <BaseSelect<ScalarFieldName | "*">
-            ariaLabel="窗口函数目标列"
+          <BaseSelect<WindowFn>
+            ariaLabel="窗口函数"
             variant="muted"
-            value={condition.field ?? (fnMeta.needsField ? "score" : "*")}
-            options={targetFieldOptions}
-            onValueChange={handleTargetFieldChange}
+            value={condition.fn}
+            options={WINDOW_FUNC_SELECT_OPTIONS}
+            onValueChange={handleFnChange}
           />
-        )}
 
-        <BaseSelect<Operator>
-          ariaLabel="QUALIFY 比较操作符"
-          variant="muted"
-          value={condition.op}
-          options={operatorOptions}
-          onValueChange={(op) =>
-            onChange({
-              ...condition,
-              op,
-              valueEnd: op === "between" ? condition.valueEnd : undefined,
-            })
-          }
-        />
-
-        {!isNullary && resultType === "boolean" && (
-          <SegmentedControl
-            ariaLabel="QUALIFY 布尔值"
-            value={condition.value === "true" ? "true" : "false"}
-            options={BOOLEAN_OPTIONS}
-            onValueChange={(value) => onChange({ ...condition, value })}
-          />
-        )}
-
-        {!isNullary && condition.op === "between" && (
-          <>
-            <Input
-              aria-label="QUALIFY 比较起始值"
-              type={inputType}
-              step={inputType === "number" ? "any" : undefined}
-              value={condition.value}
-              onValueChange={(value) => onChange({ ...condition, value })}
-              className={inputType === "number" ? `${INPUT_CLASS} min-w-24` : INPUT_CLASS}
-            />
-            <span className="text-sm text-ink-subtle">~</span>
-            <Input
-              aria-label="QUALIFY 比较结束值"
-              type={inputType}
-              step={inputType === "number" ? "any" : undefined}
-              value={condition.valueEnd ?? ""}
-              onValueChange={(valueEnd) => onChange({ ...condition, valueEnd })}
-              className={inputType === "number" ? `${INPUT_CLASS} min-w-24` : INPUT_CLASS}
-            />
-          </>
-        )}
-
-        {!isNullary && isChipListInput && (
-          <ChipInput
-            ariaLabel="QUALIFY 多值输入"
-            inputType={resultType === "number" ? "number" : "text"}
-            placeholder={resultType === "number" ? "输入数字后按回车" : "输入后按回车"}
-            value={condition.value}
-            onValueChange={(value) => onChange({ ...condition, value })}
-          />
-        )}
-
-        {!isNullary &&
-          resultType !== "boolean" &&
-          !isChipListInput &&
-          condition.op !== "between" && (
-            <Input
-              aria-label="QUALIFY 比较值"
-              type={inputType}
-              step={inputType === "number" ? "any" : undefined}
-              placeholder="输入值"
-              value={condition.value}
-              onValueChange={(value) => onChange({ ...condition, value })}
-              className={inputType === "number" ? `${INPUT_CLASS} min-w-24` : INPUT_CLASS}
+          {(fnMeta.needsField || fnMeta.optionalField) && (
+            <BaseSelect<ScalarFieldName | "*">
+              ariaLabel="窗口函数目标列"
+              variant="muted"
+              value={condition.field ?? (fnMeta.needsField ? "score" : "*")}
+              options={targetFieldOptions}
+              onValueChange={handleTargetFieldChange}
             />
           )}
+
+          <BaseSelect<Operator>
+            ariaLabel="QUALIFY 比较操作符"
+            variant="muted"
+            value={condition.op}
+            options={operatorOptions}
+            onValueChange={(op) =>
+              onChange({
+                ...condition,
+                op,
+                valueEnd: op === "between" ? condition.valueEnd : undefined,
+              })
+            }
+          />
+
+          {!isNullary && resultType === "boolean" && (
+            <SegmentedControl
+              ariaLabel="QUALIFY 布尔值"
+              value={condition.value === "true" ? "true" : "false"}
+              options={BOOLEAN_OPTIONS}
+              onValueChange={(value) => onChange({ ...condition, value })}
+            />
+          )}
+
+          {!isNullary && condition.op === "between" && (
+            <>
+              <Input
+                aria-label="QUALIFY 比较起始值"
+                type={inputType}
+                step={inputType === "number" ? "any" : undefined}
+                value={condition.value}
+                onValueChange={(value) => onChange({ ...condition, value })}
+                className={inputType === "number" ? `${INPUT_CLASS} min-w-24` : INPUT_CLASS}
+              />
+              <span className="text-sm text-ink-subtle">~</span>
+              <Input
+                aria-label="QUALIFY 比较结束值"
+                type={inputType}
+                step={inputType === "number" ? "any" : undefined}
+                value={condition.valueEnd ?? ""}
+                onValueChange={(valueEnd) => onChange({ ...condition, valueEnd })}
+                className={inputType === "number" ? `${INPUT_CLASS} min-w-24` : INPUT_CLASS}
+              />
+            </>
+          )}
+
+          {!isNullary && isChipListInput && (
+            <ChipInput
+              ariaLabel="QUALIFY 多值输入"
+              inputType={resultType === "number" ? "number" : "text"}
+              placeholder={resultType === "number" ? "输入数字后按回车" : "输入后按回车"}
+              value={condition.value}
+              onValueChange={(value) => onChange({ ...condition, value })}
+            />
+          )}
+
+          {!isNullary &&
+            resultType !== "boolean" &&
+            !isChipListInput &&
+            condition.op !== "between" && (
+              <Input
+                aria-label="QUALIFY 比较值"
+                type={inputType}
+                step={inputType === "number" ? "any" : undefined}
+                placeholder="输入值"
+                value={condition.value}
+                onValueChange={(value) => onChange({ ...condition, value })}
+                className={inputType === "number" ? `${INPUT_CLASS} min-w-24` : INPUT_CLASS}
+              />
+            )}
         </div>
 
         <Button

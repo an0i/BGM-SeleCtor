@@ -37,11 +37,7 @@ const NULLS_OPTIONS: ReadonlyArray<{ value: NullsOrder | ""; label: string }> = 
   { value: "first", label: "空值置前" },
 ];
 
-export function OrderByEditor({
-  items,
-  onChange,
-  addLabel = "排序字段",
-}: OrderByEditorProps) {
+export function OrderByEditor({ items, onChange, addLabel = "排序字段" }: OrderByEditorProps) {
   const handleAdd = (field: ScalarFieldName | "") => {
     if (!field) return;
     onChange([...items, createDefaultOrderByItem(field)]);
@@ -123,9 +119,7 @@ export function OrderByEditor({
                 </Button>
                 <Button
                   type="button"
-                  onClick={() =>
-                    handleUpdate(index, { disabled: isDisabled ? undefined : true })
-                  }
+                  onClick={() => handleUpdate(index, { disabled: isDisabled ? undefined : true })}
                   aria-pressed={isDisabled}
                   aria-label={isDisabled ? "恢复启用排序" : "临时禁用排序"}
                   title={isDisabled ? "已禁用，点击启用" : "临时禁用"}

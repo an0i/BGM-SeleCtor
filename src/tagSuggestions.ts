@@ -105,9 +105,7 @@ export async function searchTagSuggestions(
 
   await ensureTagStatsTable();
 
-  const whereClause = trimmed
-    ? `WHERE tag ILIKE '%${escapeSqlLike(trimmed)}%' ESCAPE '\\'`
-    : "";
+  const whereClause = trimmed ? `WHERE tag ILIKE '%${escapeSqlLike(trimmed)}%' ESCAPE '\\'` : "";
   const offset = (safePage - 1) * pageSize;
 
   const { rows } = await runSql<{
@@ -147,9 +145,7 @@ export async function searchMetaTagSuggestions(
   const safePage = Math.max(1, page);
   const all = await getMetaTagSuggestions();
   const trimmed = query.trim().toLowerCase();
-  const filtered = trimmed
-    ? all.filter((item) => item.name.toLowerCase().includes(trimmed))
-    : all;
+  const filtered = trimmed ? all.filter((item) => item.name.toLowerCase().includes(trimmed)) : all;
   const offset = (safePage - 1) * pageSize;
   return {
     items: filtered.slice(offset, offset + pageSize),

@@ -125,7 +125,9 @@ function normalizeValue(value: unknown, key?: string): unknown {
   return value;
 }
 
-function tableToRows<T>(table: { toArray: () => Array<{ toJSON: () => Record<string, unknown> }> }): T[] {
+function tableToRows<T>(table: {
+  toArray: () => Array<{ toJSON: () => Record<string, unknown> }>;
+}): T[] {
   return table.toArray().map((row) => normalizeValue(row.toJSON()) as T);
 }
 
@@ -199,9 +201,7 @@ export async function countSubjects(
         ? {}
         : {
             steps: activeSteps.map((step, idx) =>
-              idx === activeSteps.length - 1
-                ? { where: step.where, qualify: step.qualify }
-                : step,
+              idx === activeSteps.length - 1 ? { where: step.where, qualify: step.qualify } : step,
             ),
           };
   } else {

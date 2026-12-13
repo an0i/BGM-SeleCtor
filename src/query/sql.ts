@@ -193,7 +193,10 @@ function compileGroup<T extends { disabled?: boolean }>(
   return joined;
 }
 
-function compileSubTypeMatch(entries: ReadonlyArray<SubjectSubTypeEntry>, nullSafe: boolean): string {
+function compileSubTypeMatch(
+  entries: ReadonlyArray<SubjectSubTypeEntry>,
+  nullSafe: boolean,
+): string {
   const byType = new Map<number, number[]>();
   for (const entry of entries) {
     const list = byType.get(entry.subjectType) ?? [];
@@ -276,12 +279,7 @@ function compileQualifyCondition(cond: QualifyCondition): string {
   return compileOperator(lhs, getWindowResultType(cond.window), cond.op, cond.value);
 }
 
-function compileStepSql(
-  step: QueryStep,
-  select: string,
-  from: string,
-  indent = "",
-): string {
+function compileStepSql(step: QueryStep, select: string, from: string, indent = ""): string {
   const clauses = [`SELECT ${select}`, `FROM ${from}`];
 
   if (step.where) {
