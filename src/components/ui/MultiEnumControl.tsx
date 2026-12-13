@@ -1,6 +1,6 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
-import { Check } from "@phosphor-icons/react";
+import { Check } from "./icons.ts";
 import type { SelectOption } from "./BaseSelect.tsx";
 
 interface MultiEnumControlProps<T extends string = string> {

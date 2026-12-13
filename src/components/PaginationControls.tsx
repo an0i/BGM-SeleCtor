@@ -1,6 +1,6 @@
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
-import { X } from "@phosphor-icons/react";
+import { X } from "./ui/icons.ts";
 
 interface PaginationControlsProps {
   limit: number | null;

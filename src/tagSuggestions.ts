@@ -1,4 +1,4 @@
-import { runSql } from "./db.ts";
+import { getDbConnection, runSql } from "./db.ts";
 
 export interface TagSuggestion {
   name: string;
@@ -13,8 +13,10 @@ export interface TagSuggestionPage {
 }
 
 const DEFAULT_PAGE_SIZE = 20;
+const MAX_TAG_PAGE_CACHE_SIZE = 200;
 
 let metaTagsCachePromise: Promise<TagSuggestion[]> | null = null;
+let tagStatsReadyPromise: Promise<void> | null = null;
 const tagPageCache = new Map<string, TagSuggestionPage>();
 
 function escapeSqlLike(raw: string): string {
@@ -23,6 +25,44 @@ function escapeSqlLike(raw: string): string {
     .replaceAll("\\", "\\\\")
     .replaceAll("%", "\\%")
     .replaceAll("_", "\\_");
+}
+
+function setBoundedCache(key: string, value: TagSuggestionPage): void {
+  if (tagPageCache.size >= MAX_TAG_PAGE_CACHE_SIZE) {
+    const oldestKey = tagPageCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      tagPageCache.delete(oldestKey);
+    }
+  }
+  tagPageCache.set(key, value);
+}
+
+function ensureTagStatsTable(): Promise<void> {
+  if (tagStatsReadyPromise) return tagStatsReadyPromise;
+
+  tagStatsReadyPromise = getDbConnection()
+    .then((conn) =>
+      conn.query(`
+        CREATE TEMP TABLE IF NOT EXISTS _tag_stats AS
+        SELECT
+          t.name AS tag,
+          sum(t.count)::BIGINT AS freq
+        FROM (
+          SELECT unnest(tags) AS t
+          FROM subject
+          WHERE len(COALESCE(tags, [])) > 0
+        )
+        GROUP BY t.name
+        ORDER BY freq DESC
+      `),
+    )
+    .then(() => undefined);
+
+  tagStatsReadyPromise.catch(() => {
+    tagStatsReadyPromise = null;
+  });
+
+  return tagStatsReadyPromise;
 }
 
 export function getMetaTagSuggestions(): Promise<TagSuggestion[]> {
@@ -63,8 +103,10 @@ export async function searchTagSuggestions(
   const cached = tagPageCache.get(cacheKey);
   if (cached) return cached;
 
+  await ensureTagStatsTable();
+
   const whereClause = trimmed
-    ? `WHERE t.name ILIKE '%${escapeSqlLike(trimmed)}%' ESCAPE '\\'`
+    ? `WHERE tag ILIKE '%${escapeSqlLike(trimmed)}%' ESCAPE '\\'`
     : "";
   const offset = (safePage - 1) * pageSize;
 
@@ -74,16 +116,11 @@ export async function searchTagSuggestions(
     total_count: number;
   }>(`
     SELECT
-      t.name AS tag,
-      sum(t.count)::BIGINT AS freq,
+      tag,
+      freq,
       count(*) OVER ()::INTEGER AS total_count
-    FROM (
-      SELECT unnest(tags) AS t
-      FROM subject
-      WHERE len(COALESCE(tags, [])) > 0
-    )
+    FROM _tag_stats
     ${whereClause}
-    GROUP BY t.name
     ORDER BY freq DESC
     LIMIT ${pageSize} OFFSET ${offset}
   `);
@@ -98,7 +135,7 @@ export async function searchTagSuggestions(
     page: safePage,
     pageSize,
   };
-  tagPageCache.set(cacheKey, result);
+  setBoundedCache(cacheKey, result);
   return result;
 }
 

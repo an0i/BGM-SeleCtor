@@ -175,7 +175,8 @@ try {
       FROM cleaned
       WHERE rank IS NOT NULL
         OR (date > CURRENT_DATE - INTERVAL '1 year' AND (score_total > 0 OR favorite_total > 0))
-    ) TO '${PARQUET_FILE_PATH}' (FORMAT PARQUET, COMPRESSION ZSTD)
+      ORDER BY type, nsfw, rank NULLS LAST, id
+    ) TO '${PARQUET_FILE_PATH}' (FORMAT PARQUET, COMPRESSION ZSTD, COMPRESSION_LEVEL 22, ROW_GROUP_SIZE 16384)
   `);
 
   const countResult = await conn.runAndReadAll(

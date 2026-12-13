@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@base-ui/react/button";
 import { Dialog } from "@base-ui/react/dialog";
 import { Input } from "@base-ui/react/input";
-import { ArrowSquareOut, Key, X } from "@phosphor-icons/react";
+import { ArrowSquareOut, Key, X } from "./components/ui/icons.ts";
 import { FilterControls } from "./components/FilterControls.tsx";
 import { SubjectList, type SubjectStats } from "./components/SubjectList.tsx";
-import { runSql, type SubjectRow } from "./db.ts";
+import { buildStatsSql, runSql, type SubjectRow, type SubjectStatsRow } from "./db.ts";
 import {
   astToEditorState,
   createDefaultAst,
@@ -15,6 +15,9 @@ import {
 import { astToSql, astToUrl, urlToAst, type QueryAst } from "./query/index.ts";
 
 const PAGE_SIZE = 50;
+const FILTER_QUERY_DEBOUNCE_MS = 120;
+const HISTORY_SYNC_DEBOUNCE_MS = 150;
+const MAX_STATS_CACHE_SIZE = 50;
 
 const EMPTY_STATS: SubjectStats = {
   total: 0,
@@ -24,20 +27,31 @@ const EMPTY_STATS: SubjectStats = {
   favoriteTotal: null,
 };
 
-type PagedSubjectRow = SubjectRow & {
-  _total: number;
-  _avg_rank: number | null;
-  _med_rank: number | null;
-  _avg_score: number | null;
-  _med_score: number | null;
-  _avg_score_total: number | null;
-  _med_score_total: number | null;
-  _avg_favorite_total: number | null;
-  _med_favorite_total: number | null;
-};
+const statsCache = new Map<string, SubjectStats>();
+
+function setCachedStats(sql: string, stats: SubjectStats): void {
+  if (statsCache.size >= MAX_STATS_CACHE_SIZE) {
+    const oldestKey = statsCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      statsCache.delete(oldestKey);
+    }
+  }
+  statsCache.set(sql, stats);
+}
 
 function toStatPair(avg: number | null, median: number | null) {
   return avg !== null && median !== null ? { avg, median } : null;
+}
+
+function toSubjectStats(row: SubjectStatsRow | undefined): SubjectStats {
+  if (!row || row.total === 0) return EMPTY_STATS;
+  return {
+    total: row.total,
+    rank: toStatPair(row.avg_rank, row.med_rank),
+    score: toStatPair(row.avg_score, row.med_score),
+    scoreTotal: toStatPair(row.avg_score_total, row.med_score_total),
+    favoriteTotal: toStatPair(row.avg_favorite_total, row.med_favorite_total),
+  };
 }
 
 function loadInitialState(): { state: EditorQueryState; urlError: string | null } {
@@ -64,104 +78,112 @@ export default function App() {
   const [tokenDialogOpen, setTokenDialogOpen] = useState(false);
   const [statsEnabled, setStatsEnabled] = useState(false);
   const [queryState, setQueryState] = useState<{
-    sql: string | null;
+    requestKey: string | null;
     rows: SubjectRow[];
     hasNext: boolean;
     stats: SubjectStats | null;
     elapsedMs: number;
     error: string | null;
-  }>({ sql: null, rows: [], hasNext: false, stats: null, elapsedMs: 0, error: null });
+  }>({ requestKey: null, rows: [], hasNext: false, stats: null, elapsedMs: 0, error: null });
 
   const { ast: rawAst, warnings } = useMemo(() => editorStateToAst(editorState), [editorState]);
   const astJson = JSON.stringify(rawAst);
   const ast = useMemo(() => JSON.parse(astJson) as QueryAst, [astJson]);
-  const sql = useMemo(() => astToSql(ast), [ast]);
+  const sql = useMemo(() => astToSql(ast, { skipValidation: true }), [ast]);
+  const statsSql = useMemo(
+    () => (statsEnabled ? buildStatsSql(ast, true) : null),
+    [ast, statsEnabled],
+  );
 
   const [pageState, setPageState] = useState<{ sql: string; page: number }>({ sql, page: 1 });
   const page = pageState.sql === sql ? pageState.page : 1;
   const offset = (page - 1) * PAGE_SIZE;
-  const pagedSql = statsEnabled
-    ? `SELECT *,
-  COUNT(*) OVER ()::INTEGER AS _total,
-  AVG(rank) OVER () AS _avg_rank,
-  MEDIAN(rank) OVER () AS _med_rank,
-  AVG(score) OVER () AS _avg_score,
-  MEDIAN(score) OVER () AS _med_score,
-  AVG(score_total) OVER () AS _avg_score_total,
-  MEDIAN(score_total) OVER () AS _med_score_total,
-  AVG(favorite_total) OVER () AS _avg_favorite_total,
-  MEDIAN(favorite_total) OVER () AS _med_favorite_total
-FROM (
-${sql}
-)
-LIMIT ${PAGE_SIZE} OFFSET ${offset}`
-    : `SELECT *
+  const pagedSql = `SELECT *
 FROM (
 ${sql}
 )
 LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
-  const loading = queryState.sql !== pagedSql;
+  const requestKey = `${pagedSql}::${statsEnabled ? "1" : "0"}`;
+  const loading = queryState.requestKey !== requestKey;
+  const prevSqlRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    const isSqlChange = prevSqlRef.current !== null && prevSqlRef.current !== sql;
+    prevSqlRef.current = sql;
+    const delayMs = isSqlChange ? FILTER_QUERY_DEBOUNCE_MS : 0;
 
-    runSql<PagedSubjectRow>(pagedSql)
-      .then((res) => {
-        if (cancelled) return;
-        if (statsEnabled) {
-          const first = res.rows[0];
-          const stats: SubjectStats = first
-            ? {
-                total: first._total,
-                rank: toStatPair(first._avg_rank, first._med_rank),
-                score: toStatPair(first._avg_score, first._med_score),
-                scoreTotal: toStatPair(first._avg_score_total, first._med_score_total),
-                favoriteTotal: toStatPair(first._avg_favorite_total, first._med_favorite_total),
-              }
-            : EMPTY_STATS;
+    const execute = () => {
+      const cachedStats = statsEnabled ? statsCache.get(sql) : undefined;
+      const rowsPromise = runSql<SubjectRow>(pagedSql);
+      const statsPromise =
+        statsEnabled && cachedStats === undefined && statsSql !== null
+          ? runSql<SubjectStatsRow>(statsSql)
+          : null;
+
+      Promise.all([rowsPromise, statsPromise])
+        .then(([rowsRes, statsRes]) => {
+          if (cancelled) return;
+          const hasNext = rowsRes.rows.length > PAGE_SIZE;
+          const pageRows = hasNext ? rowsRes.rows.slice(0, PAGE_SIZE) : rowsRes.rows;
+
+          let stats: SubjectStats | null = null;
+          let elapsedMs = rowsRes.elapsedMs;
+          if (statsEnabled) {
+            if (cachedStats !== undefined) {
+              stats = cachedStats;
+            } else if (statsRes) {
+              stats = toSubjectStats(statsRes.rows[0]);
+              setCachedStats(sql, stats);
+              elapsedMs += statsRes.elapsedMs;
+            }
+          }
+
           setQueryState({
-            sql: pagedSql,
-            rows: res.rows,
-            hasNext: page * PAGE_SIZE < stats.total,
+            requestKey,
+            rows: pageRows,
+            hasNext: stats !== null ? page * PAGE_SIZE < stats.total : hasNext,
             stats,
-            elapsedMs: res.elapsedMs,
+            elapsedMs,
             error: null,
           });
-        } else {
-          const hasNext = res.rows.length > PAGE_SIZE;
-          setQueryState({
-            sql: pagedSql,
-            rows: hasNext ? res.rows.slice(0, PAGE_SIZE) : res.rows,
-            hasNext,
-            stats: null,
-            elapsedMs: res.elapsedMs,
-            error: null,
-          });
-        }
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setQueryState((prev) => ({
-          ...prev,
-          sql: pagedSql,
-          error: err instanceof Error ? err.message : "查询执行失败",
-        }));
-      });
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          setQueryState((prev) => ({
+            ...prev,
+            requestKey,
+            error: err instanceof Error ? err.message : "查询执行失败",
+          }));
+        });
+    };
 
+    if (delayMs === 0) {
+      execute();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const timer = window.setTimeout(execute, delayMs);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, [pagedSql, statsEnabled, page]);
+  }, [requestKey, pagedSql, sql, statsSql, statsEnabled, page]);
 
   useEffect(() => {
-    const nextUrl = astToUrl(ast, window.location.href);
-    if (nextUrl !== window.location.href) {
-      try {
-        window.history.replaceState(null, "", nextUrl);
-      } catch {
-        // ignore history errors under file://
+    const timer = window.setTimeout(() => {
+      const nextUrl = astToUrl(ast, window.location.href, { skipValidation: true });
+      if (nextUrl !== window.location.href) {
+        try {
+          window.history.replaceState(null, "", nextUrl);
+        } catch {
+          // ignore history errors under file://
+        }
       }
-    }
+    }, HISTORY_SYNC_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
   }, [ast]);
 
   useEffect(() => {

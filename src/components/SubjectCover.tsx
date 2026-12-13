@@ -15,6 +15,34 @@ interface SubjectCoverProps {
   eager?: boolean;
 }
 
+const observerCallbacks = new WeakMap<Element, () => void>();
+let sharedObserver: IntersectionObserver | null = null;
+
+function observeVisibility(el: Element, onVisible: () => void): () => void {
+  if (!sharedObserver) {
+    sharedObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const cb = observerCallbacks.get(entry.target);
+          if (cb) {
+            observerCallbacks.delete(entry.target);
+            sharedObserver?.unobserve(entry.target);
+            cb();
+          }
+        }
+      },
+      { rootMargin: "200px" },
+    );
+  }
+  observerCallbacks.set(el, onVisible);
+  sharedObserver.observe(el);
+  return () => {
+    observerCallbacks.delete(el);
+    sharedObserver?.unobserve(el);
+  };
+}
+
 export function SubjectCover({
   id,
   nsfw,
@@ -44,18 +72,7 @@ export function SubjectCover({
     if (!shouldObserve) return;
     const el = holderRef.current;
     if (!el) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "200px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
+    return observeVisibility(el, () => setVisible(true));
   }, [shouldObserve]);
 
   useEffect(() => {
@@ -78,6 +95,7 @@ export function SubjectCover({
         src={getPublicCoverUrl(id)}
         alt={alt}
         loading={eager ? undefined : "lazy"}
+        decoding="async"
         referrerPolicy="no-referrer"
         className={className}
       />
@@ -90,6 +108,7 @@ export function SubjectCover({
         src={nsfwUrl}
         alt={alt}
         loading={eager ? undefined : "lazy"}
+        decoding="async"
         referrerPolicy="no-referrer"
         className={className}
       />

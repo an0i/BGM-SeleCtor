@@ -16,7 +16,7 @@ import {
   Plus,
   Sparkle,
   Trash,
-} from "@phosphor-icons/react";
+} from "./ui/icons.ts";
 import { ConditionGroupEditor } from "./ConditionGroupEditor.tsx";
 import { WhereConditionRow } from "./WhereConditionRow.tsx";
 import { QualifyConditionRow } from "./QualifyConditionRow.tsx";
@@ -75,7 +75,8 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewTab, setPreviewTab] = useState<"sql" | "json">("sql");
 
-  const formattedJson = JSON.stringify(ast, null, 2);
+  const formattedJson =
+    previewOpen && previewTab === "json" ? JSON.stringify(ast, null, 2) : "";
 
   const handleUpdateStep = (index: number, patch: Partial<EditorQueryStep>) => {
     onChange({
@@ -124,7 +125,7 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
 
   const handleCopyUrl = async () => {
     try {
-      const shareUrl = astToUrl(ast, window.location.href);
+      const shareUrl = astToUrl(ast, window.location.href, { skipValidation: true });
       await navigator.clipboard.writeText(shareUrl);
       setCopiedUrl(true);
       setTimeout(() => setCopiedUrl(false), 1500);

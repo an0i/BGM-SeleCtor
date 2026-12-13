@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "@base-ui/react/button";
 import { Checkbox } from "@base-ui/react/checkbox";
-import { Check, Eye, EyeSlash, FolderPlus, Trash } from "@phosphor-icons/react";
+import { Check, Eye, EyeSlash, FolderPlus, Trash } from "./ui/icons.ts";
 import { BaseSelect, type SelectOption } from "./ui/BaseSelect.tsx";
 import { SegmentedControl } from "./ui/SegmentedControl.tsx";
 import {

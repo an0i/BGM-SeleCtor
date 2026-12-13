@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowSquareOut, Check, X } from "@phosphor-icons/react";
+import { ArrowSquareOut, Check, X } from "./ui/icons.ts";
 import { SubjectCover } from "./SubjectCover.tsx";
 import type { SubjectRow } from "../db.ts";
 import { SUBJECT_TYPE_LABEL_MAP } from "../editorState.ts";

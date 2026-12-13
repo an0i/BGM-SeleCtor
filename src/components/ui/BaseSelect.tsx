@@ -1,4 +1,4 @@
-import { CaretDown } from "@phosphor-icons/react";
+import { CaretDown } from "./icons.ts";
 
 export interface SelectOption<T extends string = string> {
   value: T;

@@ -3,6 +3,7 @@ import { astToSql, type CompileOptions } from "./sql.ts";
 
 export interface UrlCodecOptions {
   param?: string;
+  skipValidation?: boolean;
 }
 
 const DEFAULT_PARAM = "q";
@@ -41,7 +42,7 @@ function extractSearchParams(input: string | URL | URLSearchParams): URLSearchPa
 }
 
 export function astToSearchParams(ast: QueryAst, options?: UrlCodecOptions): URLSearchParams {
-  const parsed = QueryAstSchema.parse(ast);
+  const parsed = options?.skipValidation ? ast : QueryAstSchema.parse(ast);
   const param = options?.param ?? DEFAULT_PARAM;
   const params = new URLSearchParams();
   const json = JSON.stringify(parsed);

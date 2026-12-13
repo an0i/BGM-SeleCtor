@@ -11,7 +11,7 @@ import {
   Star,
   Trophy,
   Users,
-} from "@phosphor-icons/react";
+} from "./ui/icons.ts";
 import { SubjectCover } from "./SubjectCover.tsx";
 import { SubjectDetailDialog } from "./SubjectDetailDialog.tsx";
 import type { SubjectRow } from "../db.ts";

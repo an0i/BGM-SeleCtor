@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
-import { X } from "@phosphor-icons/react";
+import { X } from "./icons.ts";
 import { TagSuggestInput } from "./TagSuggestInput.tsx";
 import type { TagSuggestionPage } from "../../tagSuggestions.ts";
 
@@ -84,13 +84,8 @@ export function ChipInput({
           ariaLabel={ariaLabel}
           placeholder={placeholder}
           value={draft}
-          fetchSuggestions={async (query, page) => {
-            const res = await fetchSuggestions(query, page);
-            return {
-              ...res,
-              items: res.items.filter((item) => !chips.includes(item.name)),
-            };
-          }}
+          fetchSuggestions={fetchSuggestions}
+          excludeNames={chips}
           onSelectSuggestion={(name) => commitDraft(name)}
           onValueChange={(nextDraft) => {
             if (nextDraft.includes(",") || nextDraft.includes("，")) {

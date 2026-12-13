@@ -1,6 +1,6 @@
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
-import { Eye, EyeSlash, Trash, X } from "@phosphor-icons/react";
+import { Eye, EyeSlash, Trash, X } from "./ui/icons.ts";
 import { BaseSelect } from "./ui/BaseSelect.tsx";
 import { ChipInput } from "./ui/ChipInput.tsx";
 import { SegmentedControl } from "./ui/SegmentedControl.tsx";

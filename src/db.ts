@@ -1,6 +1,5 @@
 import type * as duckdb from "@duckdb/duckdb-wasm";
-import { initDuckDbAndParquet } from "./dbRuntime.ts";
-import { astToSql, type QueryAst } from "./query/index.ts";
+import { astToSql, type QueryAst, type QueryStep } from "./query/index.ts";
 
 export interface SubjectTag {
   name: string;
@@ -41,6 +40,18 @@ export interface SubjectRow {
   series: boolean;
 }
 
+export interface SubjectStatsRow {
+  total: number;
+  avg_rank: number | null;
+  med_rank: number | null;
+  avg_score: number | null;
+  med_score: number | null;
+  avg_score_total: number | null;
+  med_score_total: number | null;
+  avg_favorite_total: number | null;
+  med_favorite_total: number | null;
+}
+
 export interface QueryResult<T> {
   sql: string;
   rows: T[];
@@ -52,6 +63,7 @@ const PARQUET_FILE_NAME = "subject.parquet";
 let connPromise: Promise<duckdb.AsyncDuckDBConnection> | null = null;
 
 async function createConnection(): Promise<duckdb.AsyncDuckDBConnection> {
+  const { initDuckDbAndParquet } = await import("./dbRuntime.ts");
   const { db, parquetBytes } = await initDuckDbAndParquet();
 
   await db.registerFileBuffer(PARQUET_FILE_NAME, parquetBytes);
@@ -78,19 +90,17 @@ function normalizeValue(value: unknown, key?: string): unknown {
   if (value === null || value === undefined) {
     return null;
   }
+  if (typeof value === "string" || typeof value === "boolean") {
+    return value;
+  }
+  if (typeof value === "number") {
+    return key === "date" ? new Date(value).toISOString().slice(0, 10) : value;
+  }
   if (typeof value === "bigint") {
     return Number(value);
   }
-  if (key === "date") {
-    if (typeof value === "number") {
-      return new Date(value).toISOString().slice(0, 10);
-    }
-    if (value instanceof Date) {
-      return value.toISOString().slice(0, 10);
-    }
-  }
   if (value instanceof Date) {
-    return value.toISOString();
+    return key === "date" ? value.toISOString().slice(0, 10) : value.toISOString();
   }
   if (Array.isArray(value)) {
     return value.map((item) => normalizeValue(item));
@@ -133,6 +143,49 @@ export async function runSql<T = Record<string, unknown>>(sql: string): Promise<
 
 export function querySubjects(ast: QueryAst): Promise<QueryResult<SubjectRow>> {
   return runSql<SubjectRow>(astToSql(ast));
+}
+
+function stripRedundantFinalOrderBy(step: QueryStep): QueryStep {
+  if (step.limit !== undefined || step.offset !== undefined || !step.orderBy) {
+    return step;
+  }
+  const { orderBy: _, ...rest } = step;
+  return rest;
+}
+
+export function buildStatsSql(ast: QueryAst, skipValidation = false): string {
+  let statsAst: QueryAst;
+  if (ast.steps && ast.steps.length > 0) {
+    const activeSteps = ast.steps.filter((step) => !step.disabled);
+    statsAst =
+      activeSteps.length === 0
+        ? {}
+        : {
+            steps: activeSteps.map((step, idx) =>
+              idx === activeSteps.length - 1 ? stripRedundantFinalOrderBy(step) : step,
+            ),
+          };
+  } else {
+    statsAst = stripRedundantFinalOrderBy(ast);
+  }
+
+  const innerSql = astToSql(statsAst, {
+    select: "rank, score, score_total, favorite_total",
+    skipValidation,
+  });
+  return `SELECT
+  COUNT(*)::INTEGER AS total,
+  AVG(rank) AS avg_rank,
+  MEDIAN(rank) AS med_rank,
+  AVG(score) AS avg_score,
+  MEDIAN(score) AS med_score,
+  AVG(score_total) AS avg_score_total,
+  MEDIAN(score_total) AS med_score_total,
+  AVG(favorite_total) AS avg_favorite_total,
+  MEDIAN(favorite_total) AS med_favorite_total
+FROM (
+${innerSql}
+)`;
 }
 
 export async function countSubjects(

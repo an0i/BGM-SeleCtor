@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Input } from "@base-ui/react/input";
-import { CaretLeft, CaretRight } from "@phosphor-icons/react";
+import { CaretLeft, CaretRight } from "./icons.ts";
 import type { TagSuggestion, TagSuggestionPage } from "../../tagSuggestions.ts";
 
 interface TagSuggestInputProps {
@@ -10,6 +10,7 @@ interface TagSuggestInputProps {
   onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
   onBlur?: () => void;
   fetchSuggestions: (query: string, page: number) => Promise<TagSuggestionPage>;
+  excludeNames?: ReadonlyArray<string>;
   placeholder?: string;
   ariaLabel?: string;
   className?: string;
@@ -22,6 +23,7 @@ export function TagSuggestInput({
   onKeyDown,
   onBlur,
   fetchSuggestions,
+  excludeNames,
   placeholder = "输入标签",
   ariaLabel,
   className = "",
@@ -39,6 +41,10 @@ export function TagSuggestInput({
   const containerRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const visibleSuggestions = excludeNames?.length
+    ? suggestions.filter((item) => !excludeNames.includes(item.name))
+    : suggestions;
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
@@ -111,15 +117,15 @@ export function TagSuggestInput({
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (open && suggestions.length > 0) {
+    if (open && visibleSuggestions.length > 0) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setHighlightedIndex((prev) => (prev + 1) % suggestions.length);
+        setHighlightedIndex((prev) => (prev + 1) % visibleSuggestions.length);
         return;
       }
       if (e.key === "ArrowUp") {
         e.preventDefault();
-        setHighlightedIndex((prev) => (prev <= 0 ? suggestions.length - 1 : prev - 1));
+        setHighlightedIndex((prev) => (prev <= 0 ? visibleSuggestions.length - 1 : prev - 1));
         return;
       }
       if (e.key === "Escape") {
@@ -127,9 +133,9 @@ export function TagSuggestInput({
         setOpen(false);
         return;
       }
-      if (e.key === "Enter" && highlightedIndex >= 0 && suggestions[highlightedIndex]) {
+      if (e.key === "Enter" && highlightedIndex >= 0 && visibleSuggestions[highlightedIndex]) {
         e.preventDefault();
-        handleSelect(suggestions[highlightedIndex].name);
+        handleSelect(visibleSuggestions[highlightedIndex].name);
         return;
       }
     }
@@ -164,16 +170,16 @@ export function TagSuggestInput({
         className={`h-8 field-sizing-content min-w-32 rounded border border-line bg-surface-1 px-2.5 text-sm text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${className}`}
       />
 
-      {open && (loading || suggestions.length > 0) && (
+      {open && (loading || visibleSuggestions.length > 0) && (
         <div
           role="listbox"
           className="absolute top-full left-0 z-50 mt-1 flex min-w-60 flex-col rounded border border-line bg-surface-1 p-1 text-sm text-ink"
         >
           <div ref={listRef} className="max-h-52 overflow-y-auto overscroll-contain">
-            {loading && suggestions.length === 0 ? (
+            {loading && visibleSuggestions.length === 0 ? (
               <div className="px-2 py-1 text-ink-subtle">加载标签中…</div>
             ) : (
-              suggestions.map((item, idx) => (
+              visibleSuggestions.map((item, idx) => (
                 <button
                   key={item.name}
                   type="button"

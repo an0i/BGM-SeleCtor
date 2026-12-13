@@ -1,5 +1,5 @@
 import { Button } from "@base-ui/react/button";
-import { ArrowDown, ArrowUp, Eye, EyeSlash, Trash } from "@phosphor-icons/react";
+import { ArrowDown, ArrowUp, Eye, EyeSlash, Trash } from "./ui/icons.ts";
 import { BaseSelect } from "./ui/BaseSelect.tsx";
 import { SegmentedControl } from "./ui/SegmentedControl.tsx";
 import {

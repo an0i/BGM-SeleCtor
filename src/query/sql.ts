@@ -18,6 +18,7 @@ import {
 export interface CompileOptions {
   from?: string;
   select?: string;
+  skipValidation?: boolean;
 }
 
 function escapeString(value: string): string {
@@ -122,10 +123,25 @@ function compileOperator(
     case "not_has":
     case "has_any":
     case "has_all": {
-      const listExpr =
-        type === "tag_list"
-          ? `list_transform(COALESCE(${lhs}, []), lambda t: t.name)`
-          : `COALESCE(${lhs}, [])`;
+      if (type === "tag_list") {
+        const safeTags = `COALESCE(${lhs}, [])`;
+        if (op === "has") {
+          return `len(list_filter(${safeTags}, lambda t: t.name = ${escapeString(String(value))})) > 0`;
+        }
+        if (op === "not_has") {
+          return `len(list_filter(${safeTags}, lambda t: t.name = ${escapeString(String(value))})) = 0`;
+        }
+        const uniqueValues = [...new Set(value as string[])];
+        if (uniqueValues.length === 1) {
+          return `len(list_filter(${safeTags}, lambda t: t.name = ${escapeString(uniqueValues[0])})) > 0`;
+        }
+        const inList = uniqueValues.map(escapeString).join(", ");
+        if (op === "has_any") {
+          return `len(list_filter(${safeTags}, lambda t: t.name IN (${inList}))) > 0`;
+        }
+        return `len(list_distinct(list_transform(list_filter(${safeTags}, lambda t: t.name IN (${inList})), lambda t: t.name))) = ${uniqueValues.length}`;
+      }
+      const listExpr = `COALESCE(${lhs}, [])`;
       if (op === "has") {
         return `list_contains(${listExpr}, ${escapeString(String(value))})`;
       }
@@ -302,7 +318,7 @@ function compileStepSql(
 }
 
 export function astToSql(ast: QueryAst, options: CompileOptions = {}): string {
-  const parsed = QueryAstSchema.parse(ast);
+  const parsed = options.skipValidation ? ast : QueryAstSchema.parse(ast);
   const select = options.select ?? "*";
   const from = options.from ?? "subject";
 
