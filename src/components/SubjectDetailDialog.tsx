@@ -1,12 +1,14 @@
 import { useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { ArrowSquareOut, Check, X } from "@phosphor-icons/react";
+import { SubjectCover } from "./SubjectCover.tsx";
 import type { SubjectRow } from "../db.ts";
 import { SUBJECT_TYPE_LABEL_MAP } from "../editorState.ts";
 import { getSubjectSubTypeLabel } from "../query/index.ts";
 
 interface SubjectDetailDialogProps {
   row: SubjectRow | null;
+  coverToken: string;
   typeBadgeClass: Readonly<Record<number, string>>;
   onClose: () => void;
 }
@@ -42,7 +44,12 @@ function formatCount(n: number): string {
   return String(n);
 }
 
-export function SubjectDetailDialog({ row, typeBadgeClass, onClose }: SubjectDetailDialogProps) {
+export function SubjectDetailDialog({
+  row,
+  coverToken,
+  typeBadgeClass,
+  onClose,
+}: SubjectDetailDialogProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
@@ -88,10 +95,12 @@ export function SubjectDetailDialog({ row, typeBadgeClass, onClose }: SubjectDet
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-ink/40" />
         <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[min(92vw,42rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-md bg-surface-1 shadow-lg focus:outline-none">
           <div className="flex items-start gap-3 border-b border-line/60 p-3.5">
-            <img
-              src={`https://api.bgm.tv/v0/subjects/${row.id}/image?type=small`}
+            <SubjectCover
+              id={row.id}
+              nsfw={row.nsfw}
               alt={title}
-              referrerPolicy="no-referrer"
+              token={coverToken}
+              eager
               className="block h-32 w-24 shrink-0 rounded bg-surface-2 object-cover"
             />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -101,7 +110,7 @@ export function SubjectDetailDialog({ row, typeBadgeClass, onClose }: SubjectDet
                     {title}
                   </Dialog.Title>
                   {subtitle && (
-                    <div className="mt-0.5 text-xs text-ink-subtle">{subtitle}</div>
+                    <div className="mt-0.5 text-sm text-ink-subtle">{subtitle}</div>
                   )}
                 </div>
                 <Dialog.Close
@@ -112,7 +121,7 @@ export function SubjectDetailDialog({ row, typeBadgeClass, onClose }: SubjectDet
                 </Dialog.Close>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 text-sm">
                 {typeLabel && (
                   <span
                     className={`rounded px-1.5 py-1 leading-none ${
@@ -142,7 +151,7 @@ export function SubjectDetailDialog({ row, typeBadgeClass, onClose }: SubjectDet
                 )}
               </div>
 
-              <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-ink-muted">
+              <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-sm text-ink-muted">
                 <span>评分 {row.score !== null ? row.score.toFixed(1) : "-"}</span>
                 <span>排名 {row.rank !== null ? `#${row.rank.toLocaleString()}` : "-"}</span>
                 <span>评分人数 {row.score_total.toLocaleString()}</span>
@@ -160,7 +169,7 @@ export function SubjectDetailDialog({ row, typeBadgeClass, onClose }: SubjectDet
             </div>
           </div>
 
-          <div className="flex flex-col gap-3.5 overflow-y-auto p-3.5 text-xs">
+          <div className="flex flex-col gap-3.5 overflow-y-auto p-3.5 text-sm">
             {/* 评分分布 */}
             <div className="flex flex-col gap-1.5">
               <div className="text-sm font-medium text-ink">
@@ -173,7 +182,7 @@ export function SubjectDetailDialog({ row, typeBadgeClass, onClose }: SubjectDet
                     title={`${score} 分 · ${count.toLocaleString()} 人 (${pct(count, row.score_total)})`}
                     className="flex flex-col items-center gap-1"
                   >
-                    <span className="text-[11px] leading-none text-ink-subtle">
+                    <span className="text-xs leading-none text-ink-subtle">
                       {pct(count, row.score_total)}
                     </span>
                     <div className="flex h-20 w-full items-end overflow-hidden rounded-sm bg-surface-2">
@@ -183,7 +192,7 @@ export function SubjectDetailDialog({ row, typeBadgeClass, onClose }: SubjectDet
                       />
                     </div>
                     <span className="font-medium leading-none text-ink">{score}</span>
-                    <span className="text-[11px] leading-none text-ink-subtle">
+                    <span className="text-xs leading-none text-ink-subtle">
                       {formatCount(count)}
                     </span>
                   </div>
@@ -231,7 +240,7 @@ export function SubjectDetailDialog({ row, typeBadgeClass, onClose }: SubjectDet
                         type="button"
                         onClick={() => void handleCopy(key, tag)}
                         title={`点击复制 · ${tag}`}
-                        className="relative cursor-pointer rounded bg-blue-100/80 px-1.5 py-1 text-xs leading-none text-focus hover:bg-blue-200/70 focus-visible:outline-2 focus-visible:outline-focus"
+                        className="relative cursor-pointer rounded bg-blue-100/80 px-1.5 py-1 text-sm leading-none text-focus hover:bg-blue-200/70 focus-visible:outline-2 focus-visible:outline-focus"
                       >
                         <span className={isCopied ? "invisible" : ""}>{tag}</span>
                         {isCopied && (
@@ -260,7 +269,7 @@ export function SubjectDetailDialog({ row, typeBadgeClass, onClose }: SubjectDet
                         type="button"
                         onClick={() => void handleCopy(key, tag.name)}
                         title={`点击复制 · ${tag.name}`}
-                        className="relative cursor-pointer rounded bg-surface-2 px-1.5 py-1 text-xs leading-none text-ink-muted hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-focus"
+                        className="relative cursor-pointer rounded bg-surface-2 px-1.5 py-1 text-sm leading-none text-ink-muted hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-focus"
                       >
                         <span className={isCopied ? "invisible" : ""}>
                           {tag.name}{" "}

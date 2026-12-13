@@ -12,6 +12,7 @@ import {
   Trophy,
   Users,
 } from "@phosphor-icons/react";
+import { SubjectCover } from "./SubjectCover.tsx";
 import { SubjectDetailDialog } from "./SubjectDetailDialog.tsx";
 import type { SubjectRow } from "../db.ts";
 import { SUBJECT_TYPE_LABEL_MAP } from "../editorState.ts";
@@ -32,6 +33,7 @@ export interface SubjectStats {
 
 interface SubjectListProps {
   rows: ReadonlyArray<SubjectRow>;
+  coverToken: string;
   stats: SubjectStats | null;
   statsEnabled: boolean;
   onStatsEnabledChange: (enabled: boolean) => void;
@@ -55,10 +57,6 @@ const TYPE_BADGE_CLASS: Record<number, string> = {
   6: "bg-orange-100/80 text-orange-800",
 };
 
-function getCoverUrl(id: number): string {
-  return `https://api.bgm.tv/v0/subjects/${id}/image?type=small`;
-}
-
 function formatCount(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
@@ -67,6 +65,7 @@ function formatCount(n: number): string {
 
 export function SubjectList({
   rows,
+  coverToken,
   stats,
   statsEnabled,
   onStatsEnabledChange,
@@ -263,11 +262,11 @@ export function SubjectList({
                 onClick={() => setSelectedRow(row)}
                 className="flex cursor-pointer gap-2.5 rounded bg-surface-1 p-2 hover:ring-1 hover:ring-line"
               >
-                <img
-                  src={getCoverUrl(row.id)}
+                <SubjectCover
+                  id={row.id}
+                  nsfw={row.nsfw}
                   alt={title}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
+                  token={coverToken}
                   className="block h-28 w-20 shrink-0 rounded bg-surface-2 object-cover"
                 />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -380,6 +379,7 @@ export function SubjectList({
 
       <SubjectDetailDialog
         row={selectedRow}
+        coverToken={coverToken}
         typeBadgeClass={TYPE_BADGE_CLASS}
         onClose={() => setSelectedRow(null)}
       />
