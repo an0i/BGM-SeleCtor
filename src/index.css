@@ -1,9 +1,55 @@
 @import "tailwindcss";
 
-body {
-  position: relative;
+@theme {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --color-canvas: #f3f3fa;
+  --color-surface-1: #ffffff;
+  --color-surface-2: #ededf4;
+  --color-surface-3: #e7e8ee;
+  --color-line: #c4c6d0;
+  --color-control: #ffffff;
+  --color-control-hover: #f3f3fa;
+  --color-ink: #191c20;
+  --color-ink-muted: #44474e;
+  --color-ink-subtle: #74777f;
+  --color-focus: #415f91;
+  --color-focus-bright: #6b91d3;
+  --color-tertiary: #705575;
+  --color-tertiary-bright: #a288a6;
+  --color-danger: #ba1a1a;
+  --color-danger-bright: #e04842;
 }
 
-#root {
-  isolation: isolate;
+@layer base {
+  html,
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    margin: 0;
+  }
+
+  body {
+    position: relative;
+  }
+
+  #root {
+    isolation: isolate;
+  }
+
+  pre,
+  code,
+  textarea,
+  input,
+  button,
+  select {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
 }

@@ -8,6 +8,7 @@ import {
   type OrderByItem,
   type QualifyCondition,
   type QueryAst,
+  type QueryStep,
   type ScalarValue,
   type WhereCondition,
   type WindowExpr,
@@ -55,8 +56,9 @@ function compileWindowExpr(expr: WindowExpr): string {
   if (expr.partitionBy && expr.partitionBy.length > 0) {
     overParts.push(`PARTITION BY ${expr.partitionBy.join(", ")}`);
   }
-  if (expr.orderBy && expr.orderBy.length > 0) {
-    overParts.push(`ORDER BY ${expr.orderBy.map(compileOrderByItem).join(", ")}`);
+  const activeOrderBy = expr.orderBy?.filter((item) => !item.disabled);
+  if (activeOrderBy && activeOrderBy.length > 0) {
+    overParts.push(`ORDER BY ${activeOrderBy.map(compileOrderByItem).join(", ")}`);
   }
 
   return `${fn}(${arg}) OVER (${overParts.join(" ")})`;
@@ -129,19 +131,25 @@ function compileOperator(
   }
 }
 
-function compileGroup<T>(
+function compileGroup<T extends { disabled?: boolean }>(
   group: ConditionGroup<T>,
   compileLeaf: (leaf: T) => string,
   isRoot = true,
 ): string | null {
+  if (group.disabled) {
+    return null;
+  }
+
   const parts: string[] = [];
 
   for (const item of group.items) {
-    const compiled = isConditionGroup(item)
-      ? compileGroup(item, compileLeaf, false)
-      : compileLeaf(item);
-    if (compiled !== null) {
-      parts.push(compiled);
+    if (isConditionGroup(item)) {
+      const compiled = compileGroup(item, compileLeaf, false);
+      if (compiled !== null) {
+        parts.push(compiled);
+      }
+    } else if (!item.disabled) {
+      parts.push(compileLeaf(item));
     }
   }
 
@@ -170,40 +178,82 @@ function compileQualifyCondition(cond: QualifyCondition): string {
   return compileOperator(lhs, getWindowResultType(cond.window), cond.op, cond.value);
 }
 
-export function astToSql(ast: QueryAst, options: CompileOptions = {}): string {
-  const parsed = QueryAstSchema.parse(ast);
-  const select = options.select ?? "*";
-  const from = options.from ?? "subject";
-
+function compileStepSql(
+  step: QueryStep,
+  select: string,
+  from: string,
+  indent = "",
+): string {
   const clauses = [`SELECT ${select}`, `FROM ${from}`];
 
-  if (parsed.where) {
-    const whereSql = compileGroup(parsed.where, compileWhereCondition);
+  if (step.where) {
+    const whereSql = compileGroup(step.where, compileWhereCondition);
     if (whereSql !== null) {
       clauses.push(`WHERE ${whereSql}`);
     }
   }
 
-  if (parsed.qualify) {
-    const qualifySql = compileGroup(parsed.qualify, compileQualifyCondition);
+  if (step.qualify) {
+    const qualifySql = compileGroup(step.qualify, compileQualifyCondition);
     if (qualifySql !== null) {
       clauses.push(`QUALIFY ${qualifySql}`);
     }
   }
 
-  if (parsed.orderBy && parsed.orderBy.length > 0) {
-    clauses.push(`ORDER BY ${parsed.orderBy.map(compileOrderByItem).join(", ")}`);
+  const activeOrderBy = step.orderBy?.filter((item) => !item.disabled);
+  if (activeOrderBy && activeOrderBy.length > 0) {
+    clauses.push(`ORDER BY ${activeOrderBy.map(compileOrderByItem).join(", ")}`);
   }
 
-  if (parsed.limit !== undefined) {
-    clauses.push(`LIMIT ${parsed.limit}`);
+  if (step.limit !== undefined) {
+    clauses.push(`LIMIT ${step.limit}`);
   }
 
-  if (parsed.offset !== undefined) {
-    clauses.push(`OFFSET ${parsed.offset}`);
+  if (step.offset !== undefined) {
+    clauses.push(`OFFSET ${step.offset}`);
   }
 
-  return clauses.join("\n");
+  if (!indent) {
+    return clauses.join("\n");
+  }
+  return clauses.map((line) => `${indent}${line}`).join("\n");
+}
+
+export function astToSql(ast: QueryAst, options: CompileOptions = {}): string {
+  const parsed = QueryAstSchema.parse(ast);
+  const select = options.select ?? "*";
+  const from = options.from ?? "subject";
+
+  if (!parsed.steps) {
+    return compileStepSql(parsed, select, from);
+  }
+
+  const activeSteps = parsed.steps
+    .map((step, index) => ({ step, index }))
+    .filter(({ step }) => !step.disabled);
+
+  if (activeSteps.length === 0) {
+    return `SELECT ${select}\nFROM ${from}`;
+  }
+
+  if (activeSteps.length === 1) {
+    return compileStepSql(activeSteps[0].step, select, from);
+  }
+
+  const cteBlocks: string[] = [];
+  let prevSource = from;
+
+  for (let i = 0; i < activeSteps.length - 1; i += 1) {
+    const { step, index } = activeSteps[i];
+    const cteName = step.name ?? `step_${index + 1}`;
+    const body = compileStepSql(step, "*", prevSource, "  ");
+    cteBlocks.push(`${cteName} AS (\n${body}\n)`);
+    prevSource = cteName;
+  }
+
+  const finalStep = activeSteps[activeSteps.length - 1].step;
+  const finalSql = compileStepSql(finalStep, select, prevSource);
+  return `WITH ${cteBlocks.join(",\n")}\n${finalSql}`;
 }
 
 export function jsonToSql(input: unknown, options?: CompileOptions): string {

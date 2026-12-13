@@ -225,11 +225,165 @@ await describe("astToSql / jsonToSql", async () => {
     assert.equal(rows.length, 5);
   });
 
+  await it("compiles multi-step CTE chains and executes on subject.parquet", async () => {
+    const ast: QueryAst = {
+      steps: [
+        {
+          name: "top_anime",
+          where: {
+            logic: "and",
+            items: [
+              { field: "type", op: "=", value: 2 },
+              { field: "score", op: ">=", value: 7.5 },
+            ],
+          },
+          qualify: {
+            logic: "and",
+            items: [
+              {
+                window: {
+                  fn: "row_number",
+                  partitionBy: ["type"],
+                  orderBy: [{ field: "score", direction: "desc", nulls: "last" }],
+                },
+                op: "<=",
+                value: 100,
+              },
+            ],
+          },
+        },
+        {
+          where: {
+            logic: "and",
+            items: [{ field: "favorite_total", op: ">=", value: 5000 }],
+          },
+          orderBy: [
+            { field: "favorite_total", direction: "desc" },
+            { field: "score", direction: "desc", nulls: "last" },
+          ],
+          limit: 10,
+        },
+      ],
+    };
+
+    const { sql, rows } = await runQuery(ast);
+    assert.match(sql, /^WITH top_anime AS \(/);
+    assert.match(sql, /FROM top_anime/);
+    assert.match(sql, /WHERE favorite_total >= 5000/);
+    assert.equal(rows.length, 10);
+
+    // Also verify count query wrapping a WITH CTE subquery works in DuckDB
+    const countInner = astToSql(
+      {
+        steps: [
+          ast.steps![0],
+          { where: ast.steps![1].where },
+        ],
+      },
+      { select: "1", from: FROM_PARQUET },
+    );
+    const countRes = await conn.runAndReadAll(
+      `SELECT count(*)::INTEGER AS total FROM (${countInner})`,
+    );
+    const total = Number(countRes.getRowObjectsJson()[0].total);
+    assert.ok(total >= 10 && total <= 100);
+  });
+
+  await it("skips disabled conditions, groups, orderBy items, and CTE steps when compiling SQL", async () => {
+    const ast: QueryAst = {
+      steps: [
+        {
+          name: "s1",
+          where: {
+            logic: "and",
+            items: [
+              { field: "type", op: "=", value: 2 },
+              { field: "score", op: ">=", value: 9.9, disabled: true },
+              {
+                logic: "or",
+                disabled: true,
+                items: [{ field: "year", op: "=", value: 1900 }],
+              },
+            ],
+          },
+          qualify: {
+            logic: "and",
+            items: [
+              {
+                window: {
+                  fn: "row_number",
+                  orderBy: [
+                    { field: "rank", direction: "asc", disabled: true },
+                    { field: "score", direction: "desc", nulls: "last" },
+                  ],
+                },
+                op: "<=",
+                value: 20,
+              },
+              {
+                window: { fn: "count" },
+                op: ">=",
+                value: 999999,
+                disabled: true,
+              },
+            ],
+          },
+        },
+        {
+          name: "s2",
+          disabled: true,
+          where: {
+            logic: "and",
+            items: [{ field: "id", op: "=", value: -1 }],
+          },
+        },
+        {
+          where: {
+            logic: "and",
+            items: [{ field: "nsfw", op: "=", value: false }],
+          },
+          orderBy: [
+            { field: "id", direction: "asc", disabled: true },
+            { field: "score", direction: "desc", nulls: "last" },
+          ],
+          limit: 5,
+        },
+      ],
+    };
+
+    const { sql, rows } = await runQuery(ast);
+    assert.match(sql, /^WITH s1 AS \(/);
+    assert.doesNotMatch(sql, /\bs2\b/);
+    assert.doesNotMatch(sql, /9\.9/);
+    assert.doesNotMatch(sql, /1900/);
+    assert.doesNotMatch(sql, /999999/);
+    assert.doesNotMatch(sql, /rank ASC/);
+    assert.doesNotMatch(sql, /id ASC/);
+    assert.match(sql, /FROM s1/);
+    assert.equal(rows.length, 5);
+
+    // When all steps are disabled, compiles to unfiltered SELECT
+    assert.equal(
+      astToSql({
+        steps: [
+          { name: "s1", disabled: true, where: { logic: "and", items: [{ field: "type", op: "=", value: 2 }] } },
+          { disabled: true, limit: 10 },
+        ],
+      }),
+      "SELECT *\nFROM subject",
+    );
+  });
+
   await it("rejects invalid fields, mismatched operators/values, and SQL injection attempts", () => {
     assert.throws(() => jsonToSql({ where: { logic: "and", items: [{ field: "id; DROP TABLE subject", op: "=", value: 1 }] } }));
     assert.throws(() => jsonToSql({ where: { logic: "and", items: [{ field: "score", op: "contains", value: "8" }] } }));
     assert.throws(() => jsonToSql({ where: { logic: "and", items: [{ field: "date", op: "=", value: "2023-02-30" }] } }));
     assert.throws(() => jsonToSql({ qualify: { logic: "and", items: [{ window: { fn: "row_number", field: "score" }, op: "<=", value: 5 }] } }));
     assert.throws(() => jsonToSql({ limit: -1 }));
+    assert.throws(() => jsonToSql({ steps: [] }));
+    assert.throws(() => jsonToSql({ steps: [{ name: "bad name; DROP TABLE subject" }, {}] }));
+    assert.throws(() => jsonToSql({ steps: [{ name: "subject" }, {}] }));
+    assert.throws(() => jsonToSql({ steps: [{ name: "s1" }, { name: "s1" }, {}] }));
+    assert.throws(() => jsonToSql({ limit: 5, steps: [{ limit: 5 }] }));
   });
 });

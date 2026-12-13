@@ -96,6 +96,76 @@ await describe("url <-> ast -> sql", async () => {
     );
   });
 
+  await it("round-trips multi-step CTE chain via URL", () => {
+    const ast: QueryAst = {
+      steps: [
+        {
+          name: "step_1",
+          where: { logic: "and", items: [{ field: "type", op: "=", value: 2 }] },
+          limit: 50,
+        },
+        {
+          where: { logic: "and", items: [{ field: "score", op: ">=", value: 8 }] },
+          orderBy: [{ field: "score", direction: "desc", nulls: "last" }],
+          limit: 10,
+        },
+      ],
+    };
+
+    const encoded = astToUrl(ast);
+    assert.deepEqual(urlToAst(encoded), ast);
+    assert.match(urlToSql(encoded), /^WITH step_1 AS \(/);
+  });
+
+  await it("round-trips disabled flags on conditions, groups, orderBy, and steps via URL", () => {
+    const ast: QueryAst = {
+      steps: [
+        {
+          name: "step_1",
+          where: {
+            logic: "and",
+            items: [
+              { field: "type", op: "=", value: 2 },
+              { field: "score", op: ">=", value: 8, disabled: true },
+              {
+                logic: "or",
+                disabled: true,
+                items: [{ field: "tags", op: "has", value: "科幻" }],
+              },
+            ],
+          },
+          orderBy: [{ field: "score", direction: "desc", disabled: true }],
+        },
+        {
+          name: "step_2",
+          disabled: true,
+          where: { logic: "and", items: [{ field: "year", op: ">=", value: 2020 }] },
+        },
+        {
+          qualify: {
+            logic: "and",
+            disabled: true,
+            items: [
+              {
+                window: { fn: "row_number", orderBy: [{ field: "score", direction: "desc" }] },
+                op: "<=",
+                value: 10,
+              },
+            ],
+          },
+          limit: 20,
+        },
+      ],
+    };
+
+    const encoded = astToUrl(ast);
+    assert.deepEqual(urlToAst(encoded), ast);
+    const sql = urlToSql(encoded);
+    assert.match(sql, /^WITH step_1 AS \(/);
+    assert.doesNotMatch(sql, /step_2/);
+    assert.doesNotMatch(sql, /QUALIFY/);
+  });
+
   await it("rejects corrupted base64, invalid JSON, and invalid AST payloads", () => {
     assert.throws(() => urlToAst("?q=!!!not-base64!!!"));
     assert.throws(() => urlToAst(`?q=${encodeURIComponent("{invalid json")}`));

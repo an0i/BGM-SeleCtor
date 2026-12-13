@@ -62,6 +62,7 @@ export interface OrderByItem {
   field: ScalarFieldName;
   direction?: SortDirection;
   nulls?: NullsOrder;
+  disabled?: boolean;
 }
 
 export interface WindowExpr {
@@ -75,22 +76,35 @@ export interface WhereCondition {
   field: FieldName;
   op: Operator;
   value?: ConditionValue;
+  disabled?: boolean;
 }
 
 export interface QualifyCondition {
   window: WindowExpr;
   op: Operator;
   value?: ConditionValue;
+  disabled?: boolean;
 }
 
 export interface ConditionGroup<TCondition> {
   logic: Logic;
   not?: boolean;
+  disabled?: boolean;
   items: Array<TCondition | ConditionGroup<TCondition>>;
 }
 
 export type WhereGroup = ConditionGroup<WhereCondition>;
 export type QualifyGroup = ConditionGroup<QualifyCondition>;
+
+export interface QueryStep {
+  name?: string;
+  disabled?: boolean;
+  where?: WhereGroup;
+  qualify?: QualifyGroup;
+  orderBy?: OrderByItem[];
+  limit?: number;
+  offset?: number;
+}
 
 export interface QueryAst {
   where?: WhereGroup;
@@ -98,6 +112,7 @@ export interface QueryAst {
   orderBy?: OrderByItem[];
   limit?: number;
   offset?: number;
+  steps?: QueryStep[];
 }
 
 export function isConditionGroup<T>(node: T | ConditionGroup<T>): node is ConditionGroup<T> {
@@ -207,6 +222,7 @@ export const OrderByItemSchema: z.ZodType<OrderByItem> = z.object({
   field: ScalarFieldNameSchema,
   direction: z.enum(SORT_DIRECTIONS).optional(),
   nulls: z.enum(NULLS_ORDERS).optional(),
+  disabled: z.boolean().optional(),
 });
 
 const RANK_FN_SET = new Set<WindowFn>(RANK_WINDOW_FNS);
@@ -256,6 +272,7 @@ export const WhereConditionSchema: z.ZodType<WhereCondition> = z
     field: FieldNameSchema,
     op: OperatorSchema,
     value: z.union([ScalarValueSchema, z.array(ScalarValueSchema)]).optional(),
+    disabled: z.boolean().optional(),
   })
   .superRefine((cond, ctx) => {
     validateOpAndValue(FIELDS[cond.field].type, cond.op, cond.value, ctx);
@@ -266,6 +283,7 @@ export const QualifyConditionSchema: z.ZodType<QualifyCondition> = z
     window: WindowExprSchema,
     op: OperatorSchema,
     value: z.union([ScalarValueSchema, z.array(ScalarValueSchema)]).optional(),
+    disabled: z.boolean().optional(),
   })
   .superRefine((cond, ctx) => {
     validateOpAndValue(getWindowResultType(cond.window), cond.op, cond.value, ctx);
@@ -278,6 +296,7 @@ function createConditionGroupSchema<T>(
     z.object({
       logic: LogicSchema,
       not: z.boolean().optional(),
+      disabled: z.boolean().optional(),
       items: z.array(z.union([conditionSchema, groupSchema])),
     }),
   );
@@ -287,10 +306,58 @@ function createConditionGroupSchema<T>(
 export const WhereGroupSchema = createConditionGroupSchema(WhereConditionSchema);
 export const QualifyGroupSchema = createConditionGroupSchema(QualifyConditionSchema);
 
-export const QueryAstSchema: z.ZodType<QueryAst> = z.object({
+const CTE_NAME_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+
+export const QueryStepSchema: z.ZodType<QueryStep> = z.object({
+  name: z
+    .string()
+    .regex(CTE_NAME_RE, "CTE name must be a valid identifier (letters, digits, underscores)")
+    .refine((name) => name.toLowerCase() !== "subject", 'CTE name cannot be "subject"')
+    .optional(),
+  disabled: z.boolean().optional(),
   where: WhereGroupSchema.optional(),
   qualify: QualifyGroupSchema.optional(),
   orderBy: z.array(OrderByItemSchema).optional(),
   limit: z.int().nonnegative().optional(),
   offset: z.int().nonnegative().optional(),
 });
+
+export const QueryAstSchema: z.ZodType<QueryAst> = z
+  .object({
+    where: WhereGroupSchema.optional(),
+    qualify: QualifyGroupSchema.optional(),
+    orderBy: z.array(OrderByItemSchema).optional(),
+    limit: z.int().nonnegative().optional(),
+    offset: z.int().nonnegative().optional(),
+    steps: z.array(QueryStepSchema).min(1).optional(),
+  })
+  .superRefine((ast, ctx) => {
+    if (!ast.steps) return;
+
+    if (
+      ast.where !== undefined ||
+      ast.qualify !== undefined ||
+      ast.orderBy !== undefined ||
+      ast.limit !== undefined ||
+      ast.offset !== undefined
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["steps"],
+        message: 'Cannot combine "steps" with top-level where/qualify/orderBy/limit/offset',
+      });
+    }
+
+    const seenNames = new Set<string>();
+    for (let i = 0; i < ast.steps.length - 1; i += 1) {
+      const cteName = (ast.steps[i].name ?? `step_${i + 1}`).toLowerCase();
+      if (seenNames.has(cteName)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["steps", i, "name"],
+          message: `Duplicate CTE name "${ast.steps[i].name ?? `step_${i + 1}`}"`,
+        });
+      }
+      seenNames.add(cteName);
+    }
+  });

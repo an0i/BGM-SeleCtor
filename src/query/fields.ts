@@ -33,7 +33,7 @@ export const FIELDS = {
   score_10: { type: "number", label: "10 分人数" },
   score_total: { type: "number", label: "评分人数" },
   rank: { type: "number", label: "排名" },
-  date: { type: "date", label: "放送/发售日期" },
+  date: { type: "date", label: "日期" },
   year: { type: "number", label: "年份" },
   month: { type: "number", label: "月份" },
   favorite_wish: { type: "number", label: "想看" },
@@ -41,8 +41,8 @@ export const FIELDS = {
   favorite_doing: { type: "number", label: "在看" },
   favorite_on_hold: { type: "number", label: "搁置" },
   favorite_dropped: { type: "number", label: "抛弃" },
-  favorite_total: { type: "number", label: "收藏总数" },
-  series: { type: "boolean", label: "是否系列" },
+  favorite_total: { type: "number", label: "收藏人数" },
+  series: { type: "boolean", label: "系列" },
 } as const satisfies Record<string, FieldDef>;
 
 export type FieldName = keyof typeof FIELDS;

@@ -131,11 +131,14 @@ function normalizeValue(value: unknown, key?: string): unknown {
   }
   if (typeof value === "object") {
     const record = value as { toArray?: () => unknown[]; toJSON?: () => unknown };
+    if (typeof record.toJSON === "function") {
+      const json = record.toJSON();
+      if (json !== value) {
+        return normalizeValue(json, key);
+      }
+    }
     if (typeof record.toArray === "function") {
       return Array.from(record.toArray(), (item) => normalizeValue(item));
-    }
-    if (typeof record.toJSON === "function") {
-      return normalizeValue(record.toJSON(), key);
     }
     const result: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) {
@@ -167,9 +170,25 @@ export function querySubjects(ast: QueryAst): Promise<QueryResult<SubjectRow>> {
 }
 
 export async function countSubjects(
-  ast: Pick<QueryAst, "where" | "qualify">,
+  ast: Pick<QueryAst, "where" | "qualify" | "steps">,
 ): Promise<number> {
-  const innerSql = astToSql({ where: ast.where, qualify: ast.qualify }, { select: "1" });
+  let countAst: QueryAst;
+  if (ast.steps && ast.steps.length > 0) {
+    const activeSteps = ast.steps.filter((step) => !step.disabled);
+    countAst =
+      activeSteps.length === 0
+        ? {}
+        : {
+            steps: activeSteps.map((step, idx) =>
+              idx === activeSteps.length - 1
+                ? { where: step.where, qualify: step.qualify }
+                : step,
+            ),
+          };
+  } else {
+    countAst = { where: ast.where, qualify: ast.qualify };
+  }
+  const innerSql = astToSql(countAst, { select: "1" });
   const { rows } = await runSql<{ total: number }>(
     `SELECT count(*)::INTEGER AS total FROM (${innerSql})`,
   );
