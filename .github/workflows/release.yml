@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint and test
+        run: |
+          pnpm lint
+          node --test src/query/*.test.ts scripts/*.test.ts
+
+      - name: Build all targets
+        run: |
+          if [ -n "$RELEASE_TAG" ] && ! git rev-parse "$RELEASE_TAG" >/dev/null 2>&1; then
+            git tag "$RELEASE_TAG"
+          fi
+          rm -rf dist dist-single release-assets
+          pnpm build:all
+
+      - name: Package release assets
+        run: |
+          mkdir -p release-assets
+          (cd dist && zip -r ../release-assets/BGM-SeleCtor-dist.zip .)
+          cp \
+            dist-single/BGM-SeleCtor-cdn.html \
+            dist-single/BGM-SeleCtor-eh.html \
+            dist-single/BGM-SeleCtor-mvp.html \
+            release-assets/
+          ls -lh release-assets
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ASSETS=(
+            "release-assets/BGM-SeleCtor-dist.zip"
+            "release-assets/BGM-SeleCtor-cdn.html"
+            "release-assets/BGM-SeleCtor-eh.html"
+            "release-assets/BGM-SeleCtor-mvp.html"
+          )
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" --clobber "${ASSETS[@]}"
+          else
+            gh release create "$RELEASE_TAG" \
+              --target "$GITHUB_SHA" \
+              --title "$RELEASE_TAG" \
+              --generate-notes \
+              "${ASSETS[@]}"
+          fi
