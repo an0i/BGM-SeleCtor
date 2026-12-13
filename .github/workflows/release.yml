@@ -4,110 +4,39 @@ on:
   push:
     tags:
       - "v*"
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Release tag (e.g. v0.1.0)"
-        required: true
-        type: string
 
 permissions:
   contents: write
 
-concurrency:
-  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-  cancel-in-progress: false
-
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
-    env:
-      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v4
         with:
           version: 12
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 26
           cache: pnpm
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: node --test src/query/*.test.ts scripts/*.test.ts
+      - run: pnpm build:all
+      - run: cd dist && zip -qr ../dist-single/BGM-SeleCtor-dist.zip .
 
-      - name: Lint and test
-        run: |
-          pnpm lint
-          node --test src/query/*.test.ts scripts/*.test.ts
-
-      - name: Build all targets
-        run: |
-          if [ -n "$RELEASE_TAG" ] && ! git rev-parse "$RELEASE_TAG" >/dev/null 2>&1; then
-            git tag "$RELEASE_TAG"
-          fi
-          rm -rf dist dist-single release-assets
-          pnpm build:all
-
-      - name: Package release assets
-        run: |
-          mkdir -p release-assets
-          (cd dist && zip -r ../release-assets/BGM-SeleCtor-dist.zip .)
-          cp \
-            dist-single/BGM-SeleCtor-cdn.html \
-            dist-single/BGM-SeleCtor-eh.html \
-            dist-single/BGM-SeleCtor-mvp.html \
-            release-assets/
-          ls -lh release-assets
-
-      - name: Create or update GitHub Release
+      - name: Upload release assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ASSETS=(
-            "release-assets/BGM-SeleCtor-dist.zip"
-            "release-assets/BGM-SeleCtor-cdn.html"
-            "release-assets/BGM-SeleCtor-eh.html"
-            "release-assets/BGM-SeleCtor-mvp.html"
-          )
-
-          BASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}"
-          NOTES=$(cat <<EOF
-          - [BGM-SeleCtor-eh.html](${BASE_URL}/BGM-SeleCtor-eh.html)：单文件版，首选。
-          - [BGM-SeleCtor-mvp.html](${BASE_URL}/BGM-SeleCtor-mvp.html)：单文件版，\`eh\` 打不开或浏览器较旧时用这个。
-          - [BGM-SeleCtor-cdn.html](${BASE_URL}/BGM-SeleCtor-cdn.html)：单文件版，需联网从 CDN 加载 DuckDB WASM。
-          - [BGM-SeleCtor-dist.zip](${BASE_URL}/BGM-SeleCtor-dist.zip)：常规 dist。
-          EOF
-          )
-
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" --clobber "${ASSETS[@]}"
-            EXISTING_BODY=$(gh release view "$RELEASE_TAG" --json body -q .body)
-            if [[ "$EXISTING_BODY" != *"BGM-SeleCtor-eh.html"* ]]; then
-              if [ -n "$(printf '%s' "$EXISTING_BODY" | tr -d '[:space:]')" ]; then
-                COMBINED_NOTES=$(printf '%s\n\n%s\n' "$NOTES" "$EXISTING_BODY")
-                gh release edit "$RELEASE_TAG" --notes "$COMBINED_NOTES"
-              else
-                gh release edit "$RELEASE_TAG" --notes "$NOTES"
-              fi
-            fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --clobber dist-single/*
           else
-            EXTRA_FLAGS=()
-            if [[ "$RELEASE_TAG" == *-* ]]; then
-              EXTRA_FLAGS+=(--prerelease)
-            fi
-            gh release create "$RELEASE_TAG" \
-              --target "$GITHUB_SHA" \
-              --title "$RELEASE_TAG" \
-              --notes "$NOTES" \
-              --generate-notes \
-              "${EXTRA_FLAGS[@]}" \
-              "${ASSETS[@]}"
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "" dist-single/*
           fi
