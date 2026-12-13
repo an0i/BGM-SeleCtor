@@ -178,7 +178,10 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-3 p-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="m-0 text-lg font-medium text-ink">条目筛选</h1>
+        <div className="flex items-baseline gap-2">
+          <h1 className="m-0 text-lg font-medium text-ink">条目筛选</h1>
+          <span className="text-sm text-ink-subtle">{__APP_VERSION__}</span>
+        </div>
         <Button
           type="button"
           onClick={() => setTokenDialogOpen(true)}
