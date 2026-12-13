@@ -1,8 +1,8 @@
 # BGM SeleCtor
 
-在浏览器本地运行的 Bangumi 条目筛选工具。数据取自 [Bangumi Archive](https://github.com/bangumi/Archive)，打包为 Parquet 后由 DuckDB-WASM 在本地执行查询，不依赖后端，也可作为单个 HTML 文件离线打开。
+⚠️⚠️⚠️ 100% 纯 Vibe Coding 产物，不保证代码质量，不保证架构合理，不保证符合任何编程规范，不保证能构建成功，不保证能正常运行，不保证结果正确；不保证跨平台兼容，不保证向后兼容，不保证没有内存泄漏，不保证文档准确，不保证有注释，不保证过测试，绝对不长期维护，绝对不修复 Bug。⚠️⚠️⚠️
 
-⚠️⚠️⚠️ 注意：100% vibe code 含量 ⚠️⚠️⚠️
+在浏览器本地运行的 Bangumi 条目筛选工具。数据取自 [Bangumi Archive](https://github.com/bangumi/Archive)，打包为 Parquet 后由 DuckDB-WASM 在本地执行查询，不依赖后端，也可作为单个 HTML 文件离线打开。
 
 ## 下载使用
 
