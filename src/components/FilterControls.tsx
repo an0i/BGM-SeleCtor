@@ -143,6 +143,7 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           <Button
             type="button"
+            title="2021–2025 年 TV 动画每年排名第 1，按放送日期倒序"
             onClick={() => {
               setJsonDraft(null);
               setJsonError(null);
@@ -151,7 +152,7 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
             className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
           >
             <Sparkle size={15} />
-            <span>嵌套与窗口示例</span>
+            <span>示例 · 五个当年的 Top 1</span>
           </Button>
           <Button
             type="button"

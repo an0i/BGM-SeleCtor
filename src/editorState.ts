@@ -367,52 +367,28 @@ export function createDefaultAst(): QueryAst {
 
 export function createPresetAst(): QueryAst {
   return {
-    steps: [
-      {
-        name: "yearly_top",
-        where: {
-          logic: "and",
-          items: [
-            { field: "sub_type", op: "in", value: ["动画 · TV", "动画 · 剧场版"] },
-            { field: "nsfw", op: "=", value: false },
-            { field: "year", op: "between", value: [2016, 2025] },
-            { field: "score_total", op: ">=", value: 2000 },
-            {
-              logic: "or",
-              items: [
-                { field: "meta_tags", op: "has_any", value: ["原创", "科幻"] },
-                { field: "tags", op: "has_any", value: ["悬疑", "奇幻"] },
-              ],
-            },
-            { field: "meta_tags", op: "has_all", value: ["原创"], disabled: true },
-          ],
+    where: {
+      logic: "and",
+      items: [
+        { field: "sub_type", op: "=", value: "动画 · TV" },
+        { field: "year", op: "between", value: [2021, 2025] },
+      ],
+    },
+    qualify: {
+      logic: "and",
+      items: [
+        {
+          window: {
+            fn: "row_number",
+            partitionBy: ["year"],
+            orderBy: [{ field: "rank", direction: "asc", nulls: "last" }],
+          },
+          op: "<=",
+          value: 1,
         },
-        qualify: {
-          logic: "and",
-          items: [
-            {
-              window: {
-                fn: "row_number",
-                partitionBy: ["year"],
-                orderBy: [{ field: "rank", direction: "asc", nulls: "last" }],
-              },
-              op: "<=",
-              value: 3,
-            },
-          ],
-        },
-      },
-      {
-        where: {
-          logic: "and",
-          items: [{ field: "score", op: ">=", value: 7.8 }],
-        },
-        orderBy: [
-          { field: "year", direction: "desc", nulls: "last" },
-          { field: "rank", direction: "asc", nulls: "last" },
-        ],
-      },
-    ],
+      ],
+    },
+    orderBy: [{ field: "date", direction: "desc", nulls: "last" }],
   };
 }
 
