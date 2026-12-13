@@ -206,7 +206,14 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
           <h1 className="m-0 text-lg font-medium text-ink">条目筛选</h1>
-          <span className="text-sm text-ink-subtle">{__APP_VERSION__}</span>
+          <a
+            href="https://github.com/an0i/BGM-SeleCtor"
+            target="_blank"
+            rel="noreferrer"
+            className="text-sm text-ink-subtle no-underline"
+          >
+            {__APP_VERSION__}
+          </a>
         </div>
         <Button
           type="button"
