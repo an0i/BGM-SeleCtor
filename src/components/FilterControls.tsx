@@ -46,6 +46,7 @@ import {
   type WindowFn,
 } from "../query/index.ts";
 import subjectMeta from "../subject.meta.json";
+import subjectPrompt from "../subject.prompt.md?raw";
 
 const WHERE_FIELD_OPTIONS = FIELD_NAMES.map((key) => ({
   value: key,
@@ -71,6 +72,7 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
   const [jsonDraft, setJsonDraft] = useState<string | null>(null);
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewTab, setPreviewTab] = useState<"sql" | "json">("sql");
@@ -120,6 +122,16 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
       setTimeout(() => setCopiedSql(false), 1500);
     } catch {
       setCopiedSql(false);
+    }
+  };
+
+  const handleCopyLlmPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(subjectPrompt);
+      setCopiedPrompt(true);
+      setTimeout(() => setCopiedPrompt(false), 1500);
+    } catch {
+      setCopiedPrompt(false);
     }
   };
 
@@ -379,6 +391,17 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
               >
                 {copiedSql ? <Check size={15} className="text-focus" /> : <Copy size={15} />}
                 <span>{copiedSql ? "已复制" : "复制 SQL"}</span>
+              </Button>
+            )}
+            {previewOpen && previewTab === "json" && (
+              <Button
+                type="button"
+                onClick={() => void handleCopyLlmPrompt()}
+                title="复制包含当前数据库结构、各列数据分布与范围、查询 Schema 及 5 条随机抽样条目的 LLM 提示词"
+                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+              >
+                {copiedPrompt ? <Check size={15} className="text-focus" /> : <Sparkle size={15} />}
+                <span>{copiedPrompt ? "已复制" : "复制 LLM Prompt"}</span>
               </Button>
             )}
             <Button

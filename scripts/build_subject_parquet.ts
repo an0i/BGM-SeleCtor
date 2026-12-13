@@ -5,6 +5,7 @@ import crypto from "crypto";
 import { promises as stream } from "stream";
 import zlib from "zlib";
 import { DuckDBInstance } from "@duckdb/node-api";
+import { buildSubjectPromptFile } from "./build_llm_prompt.ts";
 
 const AUX_URL = "https://github.com/bangumi/Archive/raw/master/aux/latest.json";
 const TMP_DIR_PATH = "tmp";
@@ -197,3 +198,8 @@ try {
   conn.closeSync();
   instance.closeSync();
 }
+
+await buildSubjectPromptFile({
+  parquetPath: PARQUET_FILE_PATH,
+  metaPath: META_FILE_PATH,
+});

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:parquet": "node scripts/build_subject_parquet.ts",
     "build:dist": "BUILD_TARGET=dist vite build",
     "build:cdn": "BUILD_TARGET=cdn vite build",
     "build:eh": "BUILD_TARGET=eh vite build",
