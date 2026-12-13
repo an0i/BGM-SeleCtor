@@ -89,11 +89,25 @@ jobs:
 
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" --clobber "${ASSETS[@]}"
+            EXISTING_BODY=$(gh release view "$RELEASE_TAG" --json body -q .body)
+            if [[ "$EXISTING_BODY" != *"BGM-SeleCtor-eh.html"* ]]; then
+              if [ -n "$(printf '%s' "$EXISTING_BODY" | tr -d '[:space:]')" ]; then
+                COMBINED_NOTES=$(printf '%s\n\n%s\n' "$NOTES" "$EXISTING_BODY")
+                gh release edit "$RELEASE_TAG" --notes "$COMBINED_NOTES"
+              else
+                gh release edit "$RELEASE_TAG" --notes "$NOTES"
+              fi
+            fi
           else
+            EXTRA_FLAGS=()
+            if [[ "$RELEASE_TAG" == *-* ]]; then
+              EXTRA_FLAGS+=(--prerelease)
+            fi
             gh release create "$RELEASE_TAG" \
               --target "$GITHUB_SHA" \
               --title "$RELEASE_TAG" \
               --notes "$NOTES" \
               --generate-notes \
+              "${EXTRA_FLAGS[@]}" \
               "${ASSETS[@]}"
           fi
