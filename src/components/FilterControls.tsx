@@ -120,7 +120,7 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
       <div className="flex flex-wrap items-center gap-1.5 rounded bg-surface-1 p-2">
         <span className="mr-1 text-sm font-medium text-ink">数据源</span>
         <span className="text-sm text-ink-subtle">
-          subject · {subjectMeta.rowCount.toLocaleString()} 条 · 归档 {ARCHIVE_DATE}
+          {ARCHIVE_DATE} · {subjectMeta.rowCount.toLocaleString()} 条
         </span>
 
         <div className="ml-auto flex flex-wrap items-center gap-1.5">

@@ -1,6 +1,6 @@
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
-import { ArrowsCounterClockwise, X } from "@phosphor-icons/react";
+import { X } from "@phosphor-icons/react";
 
 interface PaginationControlsProps {
   limit: number | null;
@@ -84,7 +84,7 @@ export function PaginationControls({
           aria-label="重置跳过条数"
           className={ACTION_BTN_CLASS}
         >
-          <ArrowsCounterClockwise size={15} />
+          <X size={15} />
         </Button>
       </div>
     </div>
