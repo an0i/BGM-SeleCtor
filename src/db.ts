@@ -1,10 +1,6 @@
-import * as duckdb from "@duckdb/duckdb-wasm";
-import ehWorkerUrl from "@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url";
-import mvpWorkerUrl from "@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js?url";
-import ehWasmUrl from "@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url";
-import mvpWasmUrl from "@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm?url";
+import type * as duckdb from "@duckdb/duckdb-wasm";
+import { initDuckDbAndParquet } from "./dbRuntime.ts";
 import { astToSql, type QueryAst } from "./query/index.ts";
-import subjectParquetUrl from "./subject.parquet?url";
 
 export interface SubjectTag {
   name: string;
@@ -51,42 +47,12 @@ export interface QueryResult<T> {
   elapsedMs: number;
 }
 
-const BUNDLES: duckdb.DuckDBBundles = {
-  mvp: {
-    mainModule: mvpWasmUrl,
-    mainWorker: mvpWorkerUrl,
-  },
-  eh: {
-    mainModule: ehWasmUrl,
-    mainWorker: ehWorkerUrl,
-  },
-};
-
 const PARQUET_FILE_NAME = "subject.parquet";
 
 let connPromise: Promise<duckdb.AsyncDuckDBConnection> | null = null;
 
 async function createConnection(): Promise<duckdb.AsyncDuckDBConnection> {
-  const bundle = await duckdb.selectBundle(BUNDLES);
-  if (!bundle.mainWorker) {
-    throw new Error("Failed to resolve DuckDB-WASM worker bundle");
-  }
-
-  const worker = new Worker(bundle.mainWorker);
-  const logger = new duckdb.ConsoleLogger(duckdb.LogLevel.WARNING);
-  const db = new duckdb.AsyncDuckDB(logger, worker);
-
-  const parquetPromise = fetch(subjectParquetUrl).then(async (res) => {
-    if (!res.ok) {
-      throw new Error(`Failed to fetch ${PARQUET_FILE_NAME}: ${res.status}`);
-    }
-    return new Uint8Array(await res.arrayBuffer());
-  });
-
-  const [, parquetBytes] = await Promise.all([
-    db.instantiate(bundle.mainModule, bundle.pthreadWorker),
-    parquetPromise,
-  ]);
+  const { db, parquetBytes } = await initDuckDbAndParquet();
 
   await db.registerFileBuffer(PARQUET_FILE_NAME, parquetBytes);
   const conn = await db.connect();

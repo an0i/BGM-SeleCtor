@@ -1,11 +1,16 @@
 {
-  "name": "bgm-mygo",
+  "name": "bgm-selector",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:dist": "BUILD_TARGET=dist vite build",
+    "build:cdn": "BUILD_TARGET=cdn vite build",
+    "build:eh": "BUILD_TARGET=eh vite build",
+    "build:mvp": "BUILD_TARGET=mvp vite build",
+    "build:all": "tsc -b && pnpm build:dist && pnpm build:cdn && pnpm build:eh && pnpm build:mvp",
     "lint": "oxlint",
     "preview": "vite preview"
   },

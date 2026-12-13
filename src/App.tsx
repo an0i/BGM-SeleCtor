@@ -156,7 +156,11 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
   useEffect(() => {
     const nextUrl = astToUrl(ast, window.location.href);
     if (nextUrl !== window.location.href) {
-      window.history.replaceState(null, "", nextUrl);
+      try {
+        window.history.replaceState(null, "", nextUrl);
+      } catch {
+        // ignore history errors under file://
+      }
     }
   }, [ast]);
 
