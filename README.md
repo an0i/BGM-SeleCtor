@@ -2,7 +2,7 @@
 
 在浏览器本地运行的 Bangumi 条目筛选工具。数据取自 [Bangumi Archive](https://github.com/bangumi/Archive)，打包为 Parquet 后由 DuckDB-WASM 在本地执行查询，不依赖后端，也可作为单个 HTML 文件离线打开。
 
-注意：100% vibe code 含量！
+⚠️⚠️⚠️ 注意：100% vibe code 含量 ⚠️⚠️⚠️
 
 ## 下载使用
 
