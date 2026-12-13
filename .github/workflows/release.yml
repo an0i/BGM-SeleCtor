@@ -78,12 +78,22 @@ jobs:
             "release-assets/BGM-SeleCtor-mvp.html"
           )
 
+          BASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}"
+          NOTES=$(cat <<EOF
+          - [BGM-SeleCtor-eh.html](${BASE_URL}/BGM-SeleCtor-eh.html)：单文件版，首选。
+          - [BGM-SeleCtor-mvp.html](${BASE_URL}/BGM-SeleCtor-mvp.html)：单文件版，\`eh\` 打不开或浏览器较旧时用这个。
+          - [BGM-SeleCtor-cdn.html](${BASE_URL}/BGM-SeleCtor-cdn.html)：单文件版，需联网从 CDN 加载 DuckDB WASM。
+          - [BGM-SeleCtor-dist.zip](${BASE_URL}/BGM-SeleCtor-dist.zip)：常规 dist。
+          EOF
+          )
+
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" --clobber "${ASSETS[@]}"
           else
             gh release create "$RELEASE_TAG" \
               --target "$GITHUB_SHA" \
               --title "$RELEASE_TAG" \
+              --notes "$NOTES" \
               --generate-notes \
               "${ASSETS[@]}"
           fi
