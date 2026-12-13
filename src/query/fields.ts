@@ -1,10 +1,4 @@
-export type FieldType =
-  | "number"
-  | "string"
-  | "boolean"
-  | "date"
-  | "string_list"
-  | "tag_list";
+export type FieldType = "number" | "string" | "boolean" | "date" | "string_list" | "tag_list";
 
 export interface FieldDef {
   readonly type: FieldType;
@@ -18,10 +12,17 @@ export const FIELDS = {
   name: { type: "string", label: "原名" },
   name_cn: { type: "string", label: "中文名" },
   platform: { type: "number", label: "平台" },
-  nsfw: { type: "boolean", label: "NSFW" },
-  tags: { type: "tag_list", label: "标签" },
-  meta_tags: { type: "string_list", label: "公共标签" },
+  rank: { type: "number", label: "排名" },
   score: { type: "number", label: "评分" },
+  meta_tags: { type: "string_list", label: "公共标签" },
+  tags: { type: "tag_list", label: "标签" },
+  score_total: { type: "number", label: "评分人数" },
+  favorite_total: { type: "number", label: "收藏人数" },
+  date: { type: "date", label: "日期" },
+  year: { type: "number", label: "年份" },
+  month: { type: "number", label: "月份" },
+  nsfw: { type: "boolean", label: "NSFW" },
+  series: { type: "boolean", label: "系列" },
   score_1: { type: "number", label: "1 分人数" },
   score_2: { type: "number", label: "2 分人数" },
   score_3: { type: "number", label: "3 分人数" },
@@ -32,18 +33,11 @@ export const FIELDS = {
   score_8: { type: "number", label: "8 分人数" },
   score_9: { type: "number", label: "9 分人数" },
   score_10: { type: "number", label: "10 分人数" },
-  score_total: { type: "number", label: "评分人数" },
-  rank: { type: "number", label: "排名" },
-  date: { type: "date", label: "日期" },
-  year: { type: "number", label: "年份" },
-  month: { type: "number", label: "月份" },
   favorite_wish: { type: "number", label: "想看" },
   favorite_done: { type: "number", label: "看过" },
   favorite_doing: { type: "number", label: "在看" },
   favorite_on_hold: { type: "number", label: "搁置" },
   favorite_dropped: { type: "number", label: "抛弃" },
-  favorite_total: { type: "number", label: "收藏人数" },
-  series: { type: "boolean", label: "系列" },
 } as const satisfies Record<string, FieldDef>;
 
 export type FieldName = keyof typeof FIELDS;
