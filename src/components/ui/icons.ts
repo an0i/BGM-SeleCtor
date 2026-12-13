@@ -18,6 +18,7 @@ export { FolderPlusIcon as FolderPlus } from "@phosphor-icons/react/dist/csr/Fol
 export { KeyIcon as Key } from "@phosphor-icons/react/dist/csr/Key";
 export { LinkSimpleIcon as LinkSimple } from "@phosphor-icons/react/dist/csr/LinkSimple";
 export { PlusIcon as Plus } from "@phosphor-icons/react/dist/csr/Plus";
+export { ShareNetworkIcon as ShareNetwork } from "@phosphor-icons/react/dist/csr/ShareNetwork";
 export { SparkleIcon as Sparkle } from "@phosphor-icons/react/dist/csr/Sparkle";
 export { StarIcon as Star } from "@phosphor-icons/react/dist/csr/Star";
 export { TrashIcon as Trash } from "@phosphor-icons/react/dist/csr/Trash";

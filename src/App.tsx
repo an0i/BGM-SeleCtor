@@ -2,17 +2,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@base-ui/react/button";
 import { Dialog } from "@base-ui/react/dialog";
 import { Input } from "@base-ui/react/input";
-import { ArrowSquareOut, Key, X } from "./components/ui/icons.ts";
+import { ArrowSquareOut, Key, ShareNetwork, X } from "./components/ui/icons.ts";
 import { FilterControls } from "./components/FilterControls.tsx";
+import { ShareDialog } from "./components/ShareDialog.tsx";
 import { SubjectList, type SubjectStats } from "./components/SubjectList.tsx";
 import { buildStatsSql, runSql, type SubjectRow, type SubjectStatsRow } from "./db.ts";
 import {
   astToEditorState,
-  createDefaultAst,
   editorStateToAst,
   type EditorQueryState,
 } from "./editorState.ts";
-import { astToSql, astToUrl, urlToAst, type QueryAst } from "./query/index.ts";
+import { loadInitialState, type InitialAppState } from "./initialState.ts";
+import { astToSql, astToUrl, type QueryAst } from "./query/index.ts";
 
 const PAGE_SIZE = 50;
 const FILTER_QUERY_DEBOUNCE_MS = 120;
@@ -54,28 +55,16 @@ function toSubjectStats(row: SubjectStatsRow | undefined): SubjectStats {
   };
 }
 
-function loadInitialState(): { state: EditorQueryState; urlError: string | null } {
-  const params = new URLSearchParams(window.location.search);
-  if (!params.has("q")) {
-    return { state: astToEditorState(createDefaultAst()), urlError: null };
-  }
-  try {
-    const ast = urlToAst(window.location.search);
-    return { state: astToEditorState(ast), urlError: null };
-  } catch (err) {
-    return {
-      state: astToEditorState(createDefaultAst()),
-      urlError: err instanceof Error ? `URL 查询参数解析失败：${err.message}` : "URL 查询参数无效",
-    };
-  }
+interface AppProps {
+  initial: InitialAppState;
 }
 
-export default function App() {
-  const [initial] = useState(loadInitialState);
+export default function App({ initial }: AppProps) {
   const [editorState, setEditorState] = useState<EditorQueryState>(initial.state);
   const [urlError, setUrlError] = useState<string | null>(initial.urlError);
   const [coverToken, setCoverToken] = useState("");
   const [tokenDialogOpen, setTokenDialogOpen] = useState(false);
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [statsEnabled, setStatsEnabled] = useState(false);
   const [queryState, setQueryState] = useState<{
     requestKey: string | null;
@@ -173,27 +162,40 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
   }, [requestKey, pagedSql, sql, statsSql, statsEnabled, page]);
 
   useEffect(() => {
+    let cancelled = false;
     const timer = window.setTimeout(() => {
-      const nextUrl = astToUrl(ast, window.location.href, { skipValidation: true });
-      if (nextUrl !== window.location.href) {
+      void astToUrl(ast, window.location.href, { skipValidation: true }).then((nextUrl) => {
+        if (cancelled || nextUrl === window.location.href) return;
         try {
           window.history.replaceState(null, "", nextUrl);
         } catch {
           // ignore history errors under file://
         }
-      }
+      });
     }, HISTORY_SYNC_DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [ast]);
 
   useEffect(() => {
-    const handlePopState = () => {
-      const next = loadInitialState();
-      setEditorState(next.state);
-      setUrlError(next.urlError);
+    let reqId = 0;
+    const handleLocationChange = () => {
+      const currentReq = ++reqId;
+      void loadInitialState().then((next) => {
+        if (currentReq !== reqId) return;
+        setEditorState(next.state);
+        setUrlError(next.urlError);
+      });
     };
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
+    window.addEventListener("popstate", handleLocationChange);
+    window.addEventListener("hashchange", handleLocationChange);
+    return () => {
+      reqId += 1;
+      window.removeEventListener("popstate", handleLocationChange);
+      window.removeEventListener("hashchange", handleLocationChange);
+    };
   }, []);
 
   const handleStateChange = (nextState: EditorQueryState) => {
@@ -215,19 +217,36 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
             {__APP_VERSION__}
           </a>
         </div>
-        <Button
-          type="button"
-          onClick={() => setTokenDialogOpen(true)}
-          className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded border px-2.5 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${
-            coverToken.trim()
-              ? "border-focus bg-focus/10 text-focus"
-              : "border-line bg-control text-ink hover:bg-control-hover"
-          }`}
-        >
-          <Key size={15} />
-          <span>封面令牌</span>
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            onClick={() => setShareDialogOpen(true)}
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+          >
+            <ShareNetwork size={15} />
+            <span>分享 / 导入</span>
+          </Button>
+          <Button
+            type="button"
+            onClick={() => setTokenDialogOpen(true)}
+            className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded border px-2.5 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${
+              coverToken.trim()
+                ? "border-focus bg-focus/10 text-focus"
+                : "border-line bg-control text-ink hover:bg-control-hover"
+            }`}
+          >
+            <Key size={15} />
+            <span>封面令牌</span>
+          </Button>
+        </div>
       </header>
+
+      <ShareDialog
+        open={shareDialogOpen}
+        onOpenChange={setShareDialogOpen}
+        ast={ast}
+        onImport={(importedAst) => handleStateChange(astToEditorState(importedAst))}
+      />
 
       <Dialog.Root open={tokenDialogOpen} onOpenChange={setTokenDialogOpen}>
         <Dialog.Portal>

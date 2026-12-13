@@ -12,7 +12,6 @@ import {
   Copy,
   Eye,
   EyeSlash,
-  LinkSimple,
   Plus,
   Sparkle,
   Trash,
@@ -40,7 +39,6 @@ import {
   FIELD_NAMES,
   FIELDS,
   QueryAstSchema,
-  astToUrl,
   type FieldName,
   type QueryAst,
   type WindowFn,
@@ -73,12 +71,10 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
-  const [copiedUrl, setCopiedUrl] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewTab, setPreviewTab] = useState<"sql" | "json">("sql");
 
-  const formattedJson =
-    previewOpen && previewTab === "json" ? JSON.stringify(ast, null, 2) : "";
+  const formattedJson = previewOpen && previewTab === "json" ? JSON.stringify(ast, null, 2) : "";
 
   const handleUpdateStep = (index: number, patch: Partial<EditorQueryStep>) => {
     onChange({
@@ -132,17 +128,6 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
       setTimeout(() => setCopiedPrompt(false), 1500);
     } catch {
       setCopiedPrompt(false);
-    }
-  };
-
-  const handleCopyUrl = async () => {
-    try {
-      const shareUrl = astToUrl(ast, window.location.href, { skipValidation: true });
-      await navigator.clipboard.writeText(shareUrl);
-      setCopiedUrl(true);
-      setTimeout(() => setCopiedUrl(false), 1500);
-    } catch {
-      setCopiedUrl(false);
     }
   };
 
@@ -382,37 +367,35 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
             </>
           )}
 
-          <div className="ml-auto flex flex-wrap items-center gap-1.5">
-            {previewOpen && previewTab === "sql" && (
-              <Button
-                type="button"
-                onClick={() => void handleCopySql()}
-                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-              >
-                {copiedSql ? <Check size={15} className="text-focus" /> : <Copy size={15} />}
-                <span>{copiedSql ? "已复制" : "复制 SQL"}</span>
-              </Button>
-            )}
-            {previewOpen && previewTab === "json" && (
-              <Button
-                type="button"
-                onClick={() => void handleCopyLlmPrompt()}
-                title="复制包含当前数据库结构、各列数据分布与范围、查询 Schema 及 5 条随机抽样条目的 LLM 提示词"
-                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-              >
-                {copiedPrompt ? <Check size={15} className="text-focus" /> : <Sparkle size={15} />}
-                <span>{copiedPrompt ? "已复制" : "复制 LLM Prompt"}</span>
-              </Button>
-            )}
-            <Button
-              type="button"
-              onClick={() => void handleCopyUrl()}
-              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-            >
-              {copiedUrl ? <Check size={15} className="text-focus" /> : <LinkSimple size={15} />}
-              <span>{copiedUrl ? "已复制" : "复制链接"}</span>
-            </Button>
-          </div>
+          {previewOpen && (
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+              {previewTab === "sql" && (
+                <Button
+                  type="button"
+                  onClick={() => void handleCopySql()}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+                >
+                  {copiedSql ? <Check size={15} className="text-focus" /> : <Copy size={15} />}
+                  <span>{copiedSql ? "已复制" : "复制 SQL"}</span>
+                </Button>
+              )}
+              {previewTab === "json" && (
+                <Button
+                  type="button"
+                  onClick={() => void handleCopyLlmPrompt()}
+                  title="复制包含当前数据库结构、各列数据分布与范围、查询 Schema 及 5 条随机抽样条目的 LLM 提示词"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+                >
+                  {copiedPrompt ? (
+                    <Check size={15} className="text-focus" />
+                  ) : (
+                    <Sparkle size={15} />
+                  )}
+                  <span>{copiedPrompt ? "已复制" : "复制 LLM 提示词"}</span>
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
         {warnings.length > 0 && (
