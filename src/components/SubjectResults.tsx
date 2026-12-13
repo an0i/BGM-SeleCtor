@@ -3,7 +3,7 @@ import { Button } from "@base-ui/react/button";
 import { Play } from "@phosphor-icons/react";
 import { countSubjects, querySubjects, type SubjectRow } from "../db.ts";
 import { SUBJECT_TYPE_LABEL_MAP } from "../editorState.ts";
-import type { QueryAst } from "../query/index.ts";
+import { getSubjectSubTypeLabel, type QueryAst } from "../query/index.ts";
 
 interface SubjectResultsProps {
   ast: QueryAst;
@@ -125,6 +125,7 @@ export function SubjectResults({ ast }: SubjectResultsProps) {
             const title = item.name_cn || item.name || `#${item.id}`;
             const subtitle = item.name_cn && item.name ? item.name : null;
             const typeLabel = SUBJECT_TYPE_LABEL_MAP.get(item.type) ?? String(item.type);
+            const subTypeLabel = getSubjectSubTypeLabel(item.type, item.platform);
 
             return (
               <div
@@ -166,7 +167,7 @@ export function SubjectResults({ ast }: SubjectResultsProps) {
                   {subtitle && <div className="truncate text-sm text-ink-subtle">{subtitle}</div>}
 
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-ink-muted">
-                    <span>{typeLabel}</span>
+                    <span>{subTypeLabel ?? typeLabel}</span>
                     <span>#{item.id}</span>
                     {item.date && <span>{item.date}</span>}
                     {item.rank !== null && <span>排名 {item.rank}</span>}

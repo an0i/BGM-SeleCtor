@@ -374,6 +374,81 @@ await describe("astToSql / jsonToSql", async () => {
     );
   });
 
+  await it("compiles sub_type directly to (type, platform) predicates on subject.parquet", async () => {
+    const tv = await runQuery(
+      {
+        where: { logic: "and", items: [{ field: "sub_type", op: "=", value: "动画 · TV" }] },
+        limit: 10,
+      },
+      "id, type, platform",
+    );
+    assert.match(tv.sql, /WHERE \(type = 2 AND platform = 1\)/);
+    assert.equal(tv.rows.length, 10);
+    for (const row of tv.rows) {
+      assert.equal(row.type, 2);
+      assert.equal(row.platform, 1);
+    }
+
+    const jp = await runQuery(
+      {
+        where: { logic: "and", items: [{ field: "sub_type", op: "=", value: "三次元 · 日剧" }] },
+        limit: 10,
+      },
+      "id, type, platform",
+    );
+    assert.match(jp.sql, /WHERE \(type = 6 AND platform = 1\)/);
+    assert.equal(jp.rows.length, 10);
+    for (const row of jp.rows) {
+      assert.equal(row.type, 6);
+      assert.equal(row.platform, 1);
+    }
+
+    const inAnime = await runQuery(
+      {
+        where: {
+          logic: "and",
+          items: [{ field: "sub_type", op: "in", value: ["动画 · TV", "动画 · 剧场版", "动画 · 其他"] }],
+        },
+        limit: 10,
+      },
+      "id, type, platform",
+    );
+    assert.match(inAnime.sql, /WHERE \(type = 2 AND \(platform IN \(1, 3\) OR platform IS NULL\)\)/);
+    assert.equal(inAnime.rows.length, 10);
+
+    const notEq = await runQuery(
+      {
+        where: {
+          logic: "and",
+          items: [
+            { field: "type", op: "=", value: 2 },
+            { field: "sub_type", op: "!=", value: "动画 · TV" },
+            { field: "platform", op: "is_null" },
+          ],
+        },
+        limit: 5,
+      },
+      "id, type, platform",
+    );
+    assert.equal(notEq.rows.length, 5);
+
+    const musicNull = await runQuery(
+      {
+        where: {
+          logic: "and",
+          items: [
+            { field: "type", op: "=", value: 3 },
+            { field: "sub_type", op: "is_null" },
+          ],
+        },
+        limit: 5,
+      },
+      "id, type",
+    );
+    assert.match(musicNull.sql, /type NOT IN \(1, 2, 4, 6\)/);
+    assert.equal(musicNull.rows.length, 5);
+  });
+
   await it("rejects invalid fields, mismatched operators/values, and SQL injection attempts", () => {
     assert.throws(() => jsonToSql({ where: { logic: "and", items: [{ field: "id; DROP TABLE subject", op: "=", value: 1 }] } }));
     assert.throws(() => jsonToSql({ where: { logic: "and", items: [{ field: "score", op: "contains", value: "8" }] } }));

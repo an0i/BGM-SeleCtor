@@ -53,7 +53,7 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(true);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [previewTab, setPreviewTab] = useState<"sql" | "json">("sql");
 
   const formattedJson = JSON.stringify(ast, null, 2);
@@ -204,7 +204,9 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
                       handleUpdateStep(index, { disabled: isDisabled ? undefined : true })
                     }
                     aria-pressed={isDisabled}
-                    aria-label={isDisabled ? `恢复启用步骤 ${index + 1}` : `临时禁用步骤 ${index + 1}`}
+                    aria-label={
+                      isDisabled ? `恢复启用步骤 ${index + 1}` : `临时禁用步骤 ${index + 1}`
+                    }
                     title={isDisabled ? "已禁用，点击启用" : "临时禁用"}
                     className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded px-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${
                       isDisabled
@@ -361,7 +363,7 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
               className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
             >
               {copiedUrl ? <Check size={15} className="text-focus" /> : <LinkSimple size={15} />}
-              <span>{copiedUrl ? "已复制链接" : "复制链接"}</span>
+              <span>{copiedUrl ? "已复制" : "复制链接"}</span>
             </Button>
           </div>
         </div>

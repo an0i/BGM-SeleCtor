@@ -1,6 +1,6 @@
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
-import { Eye, EyeSlash, Trash } from "@phosphor-icons/react";
+import { Eye, EyeSlash, Trash, X } from "@phosphor-icons/react";
 import { BaseSelect } from "./ui/BaseSelect.tsx";
 import { ChipInput } from "./ui/ChipInput.tsx";
 import { MultiEnumControl } from "./ui/MultiEnumControl.tsx";
@@ -16,7 +16,13 @@ import {
   getOperatorsForField,
   type EditorWhereCondition,
 } from "../editorState.ts";
-import { FIELD_NAMES, FIELDS, type FieldName, type Operator } from "../query/index.ts";
+import {
+  FIELD_NAMES,
+  FIELDS,
+  SUBJECT_SUB_TYPE_GROUPS,
+  type FieldName,
+  type Operator,
+} from "../query/index.ts";
 
 interface WhereConditionRowProps {
   condition: EditorWhereCondition;
@@ -53,7 +59,10 @@ export function WhereConditionRow({ condition, onChange, onRemove }: WhereCondit
 
   const handleOperatorChange = (nextOp: Operator) => {
     let nextValue = condition.value;
-    if (condition.field === "type" && (nextOp === "=" || nextOp === "!=")) {
+    if (
+      (condition.field === "type" || condition.field === "sub_type") &&
+      (nextOp === "=" || nextOp === "!=")
+    ) {
       const first = condition.value
         .split(/[,，]/)
         .map((v) => v.trim())
@@ -84,10 +93,30 @@ export function WhereConditionRow({ condition, onChange, onRemove }: WhereCondit
       condition.op === "!=" ||
       condition.op === "in" ||
       condition.op === "not_in");
+  const isSubTypeEnum =
+    condition.field === "sub_type" &&
+    (condition.op === "=" ||
+      condition.op === "!=" ||
+      condition.op === "in" ||
+      condition.op === "not_in");
   const isSingleTagSuggest =
     (condition.field === "tags" || condition.field === "meta_tags") &&
     (condition.op === "has" || condition.op === "not_has");
-  const isChipListInput = !isSubjectTypeEnum && ARRAY_OPS.has(condition.op);
+  const isChipListInput = !isSubjectTypeEnum && !isSubTypeEnum && ARRAY_OPS.has(condition.op);
+
+  const selectedSubTypes = isSubTypeEnum
+    ? condition.value
+        .split(/[,，]/)
+        .map((v) => v.trim())
+        .filter((v) => v.length > 0)
+    : [];
+
+  const availableSubTypeGroups = isSubTypeEnum
+    ? SUBJECT_SUB_TYPE_GROUPS.map((group) => ({
+        label: group.label,
+        options: group.options.filter((opt) => !selectedSubTypes.includes(opt.value)),
+      })).filter((group) => group.options.length > 0)
+    : [];
 
   const tagFetcher =
     condition.field === "meta_tags"
@@ -157,6 +186,53 @@ export function WhereConditionRow({ condition, onChange, onRemove }: WhereCondit
         />
       )}
 
+      {!isNullary && isSubTypeEnum && (condition.op === "=" || condition.op === "!=") && (
+        <BaseSelect<string>
+          ariaLabel="细分类型值"
+          value={condition.value}
+          groups={SUBJECT_SUB_TYPE_GROUPS}
+          onValueChange={(value) => onChange({ ...condition, value })}
+        />
+      )}
+
+      {!isNullary && isSubTypeEnum && (condition.op === "in" || condition.op === "not_in") && (
+        <div className="inline-flex flex-wrap items-center gap-1">
+          {selectedSubTypes.map((subType) => (
+            <Button
+              key={subType}
+              type="button"
+              onClick={() =>
+                onChange({
+                  ...condition,
+                  value: selectedSubTypes.filter((item) => item !== subType).join(", "),
+                })
+              }
+              aria-label={`移除 ${subType}`}
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+            >
+              <span>{subType}</span>
+              <X size={13} className="text-ink-subtle" />
+            </Button>
+          ))}
+          {availableSubTypeGroups.length > 0 && (
+            <BaseSelect<string>
+              ariaLabel="添加细分类型"
+              value=""
+              placeholder="+ 添加细分类型"
+              groups={availableSubTypeGroups}
+              onValueChange={(next) => {
+                if (!next || selectedSubTypes.includes(next)) return;
+                onChange({
+                  ...condition,
+                  value: [...selectedSubTypes, next].join(", "),
+                });
+              }}
+              className="text-ink-muted"
+            />
+          )}
+        </div>
+      )}
+
       {!isNullary && condition.op === "between" && (
         <>
           <Input
@@ -221,6 +297,7 @@ export function WhereConditionRow({ condition, onChange, onRemove }: WhereCondit
       {!isNullary &&
         fieldDef.type !== "boolean" &&
         !isSubjectTypeEnum &&
+        !isSubTypeEnum &&
         !isSingleTagSuggest &&
         !isChipListInput &&
         condition.op !== "between" && (

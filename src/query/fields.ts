@@ -14,6 +14,7 @@ export interface FieldDef {
 export const FIELDS = {
   id: { type: "number", label: "条目 ID" },
   type: { type: "number", label: "条目类型" },
+  sub_type: { type: "string", label: "细分类型" },
   name: { type: "string", label: "原名" },
   name_cn: { type: "string", label: "中文名" },
   platform: { type: "number", label: "平台" },

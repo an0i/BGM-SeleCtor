@@ -43,7 +43,7 @@ export function OrderByEditor({
   addLabel = "排序字段",
 }: OrderByEditorProps) {
   const handleAdd = () => {
-    onChange([...items, createDefaultOrderByItem("score", "desc")]);
+    onChange([...items, { ...createDefaultOrderByItem(), disabled: true }]);
   };
 
   const handleUpdate = (index: number, patch: Partial<EditorOrderByItem>) => {

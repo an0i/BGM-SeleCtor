@@ -103,7 +103,7 @@ export const NULLABLE_FIELDS = new Set<FieldName>([
   "month",
 ]);
 
-const IN_OP_FIELDS = new Set<FieldName>(["type", "platform", "year", "month"]);
+const IN_OP_FIELDS = new Set<FieldName>(["type", "sub_type", "platform", "year", "month"]);
 
 export const NULLARY_OPS = new Set<Operator>([
   "is_null",
@@ -181,24 +181,31 @@ export function getOperatorsForField(
   const allOps = OPERATORS_BY_TYPE[fieldType] as readonly Operator[];
 
   const preferredOrder =
-    fieldType === "string"
-      ? ([
-          "contains",
-          "not_contains",
-          "=",
-          "!=",
-          "starts_with",
-          "ends_with",
-          "in",
-          "not_in",
-          "is_null",
-          "is_not_null",
-        ] as const)
-      : fieldType === "string_list" || fieldType === "tag_list"
-        ? (["has_any", "has_all", "not_has", "has", "is_not_empty", "is_empty"] as const)
-        : allOps;
+    field === "sub_type"
+      ? (["=", "!=", "in", "not_in"] as const)
+      : fieldType === "string"
+        ? ([
+            "contains",
+            "not_contains",
+            "=",
+            "!=",
+            "starts_with",
+            "ends_with",
+            "in",
+            "not_in",
+            "is_null",
+            "is_not_null",
+          ] as const)
+        : fieldType === "string_list" || fieldType === "tag_list"
+          ? (["has_any", "has_all", "not_has", "has", "is_not_empty", "is_empty"] as const)
+          : allOps;
 
-  return preferredOrder
+  const listToFilter: readonly Operator[] =
+    currentOp && !preferredOrder.includes(currentOp as never)
+      ? [...preferredOrder, currentOp]
+      : preferredOrder;
+
+  return listToFilter
     .filter((op) => {
       if (op === currentOp) return true;
       if (!nullable && (op === "is_null" || op === "is_not_null")) {
@@ -242,6 +249,7 @@ export function getDefaultOpForField(field: FieldName): Operator {
 }
 
 export function getDefaultValueForField(field: FieldName): string {
+  if (field === "sub_type") return "动画 · TV";
   const type = FIELDS[field].type;
   switch (type) {
     case "boolean":
@@ -273,8 +281,8 @@ export function getDefaultValueForType(type: FieldType): string {
 }
 
 export function createDefaultOrderByItem(
-  field: ScalarFieldName = "score",
-  direction: SortDirection = "desc",
+  field: ScalarFieldName = "rank",
+  direction: SortDirection = "asc",
 ): EditorOrderByItem {
   return {
     id: createId("order"),
@@ -291,6 +299,7 @@ export function createDefaultWhereCondition(field: FieldName = "type"): EditorWh
     field,
     op: getDefaultOpForField(field),
     value: getDefaultValueForField(field),
+    disabled: true,
   };
 }
 
@@ -300,9 +309,10 @@ export function createDefaultQualifyCondition(): EditorQualifyCondition {
     kind: "condition",
     fn: "row_number",
     partitionBy: ["year"],
-    orderBy: [createDefaultOrderByItem("score", "desc")],
+    orderBy: [createDefaultOrderByItem("rank", "asc")],
     op: "<=",
     value: "10",
+    disabled: true,
   };
 }
 
@@ -347,7 +357,7 @@ export function createDefaultAst(): QueryAst {
         { field: "nsfw", op: "=", value: false },
       ],
     },
-    orderBy: [{ field: "score", direction: "desc", nulls: "last" }],
+    orderBy: [{ field: "rank", direction: "asc", nulls: "last" }],
     limit: 50,
   };
 }
@@ -356,19 +366,22 @@ export function createPresetAst(): QueryAst {
   return {
     steps: [
       {
-        name: "step_1",
+        name: "yearly_top",
         where: {
           logic: "and",
           items: [
-            { field: "type", op: "=", value: 2 },
-            { field: "score", op: ">=", value: 7.5 },
+            { field: "sub_type", op: "in", value: ["动画 · TV", "动画 · 剧场版"] },
+            { field: "nsfw", op: "=", value: false },
+            { field: "year", op: "between", value: [2016, 2025] },
+            { field: "score_total", op: ">=", value: 2000 },
             {
               logic: "or",
               items: [
-                { field: "meta_tags", op: "has_all", value: ["TV"] },
-                { field: "tags", op: "has_all", value: ["科幻"] },
+                { field: "meta_tags", op: "has_any", value: ["原创", "科幻"] },
+                { field: "tags", op: "has_any", value: ["悬疑", "奇幻"] },
               ],
             },
+            { field: "meta_tags", op: "has_all", value: ["原创"], disabled: true },
           ],
         },
         qualify: {
@@ -377,11 +390,11 @@ export function createPresetAst(): QueryAst {
             {
               window: {
                 fn: "row_number",
-                partitionBy: ["type"],
-                orderBy: [{ field: "score", direction: "desc", nulls: "last" }],
+                partitionBy: ["year"],
+                orderBy: [{ field: "rank", direction: "asc", nulls: "last" }],
               },
               op: "<=",
-              value: 100,
+              value: 3,
             },
           ],
         },
@@ -389,13 +402,13 @@ export function createPresetAst(): QueryAst {
       {
         where: {
           logic: "and",
-          items: [{ field: "favorite_total", op: ">=", value: 5000 }],
+          items: [{ field: "score", op: ">=", value: 7.8 }],
         },
         orderBy: [
-          { field: "favorite_total", direction: "desc" },
-          { field: "score", direction: "desc", nulls: "last" },
+          { field: "year", direction: "desc", nulls: "last" },
+          { field: "rank", direction: "asc", nulls: "last" },
         ],
-        limit: 20,
+        limit: 30,
       },
     ],
   };

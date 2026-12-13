@@ -5,9 +5,15 @@ export interface SelectOption<T extends string = string> {
   label: string;
 }
 
+export interface SelectOptionGroup<T extends string = string> {
+  label: string;
+  options: ReadonlyArray<SelectOption<T>>;
+}
+
 interface BaseSelectProps<T extends string = string> {
   value: T;
-  options: ReadonlyArray<SelectOption<T>>;
+  options?: ReadonlyArray<SelectOption<T>>;
+  groups?: ReadonlyArray<SelectOptionGroup<T>>;
   onValueChange: (value: T) => void;
   ariaLabel?: string;
   placeholder?: string;
@@ -18,6 +24,7 @@ interface BaseSelectProps<T extends string = string> {
 export function BaseSelect<T extends string = string>({
   value,
   options,
+  groups,
   onValueChange,
   ariaLabel,
   placeholder,
@@ -42,11 +49,21 @@ export function BaseSelect<T extends string = string>({
             {placeholder}
           </option>
         )}
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
+        {groups
+          ? groups.map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.options.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))
+          : options?.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
       </select>
       <span
         aria-hidden="true"

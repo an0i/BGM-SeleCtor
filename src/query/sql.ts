@@ -1,4 +1,5 @@
-import { FIELDS, type FieldType, type Operator } from "./fields.ts";
+import { FIELDS, type FieldName, type FieldType, type Operator } from "./fields.ts";
+import { SUB_TYPE_BY_VALUE, SUB_TYPE_SQL_EXPR, type SubjectSubTypeEntry } from "./platforms.ts";
 import {
   QueryAstSchema,
   getWindowResultType,
@@ -42,19 +43,26 @@ function formatLiteral(type: FieldType, value: ScalarValue): string {
   }
 }
 
+function compileFieldExpr(field: FieldName): string {
+  if (field === "sub_type") {
+    return `(${SUB_TYPE_SQL_EXPR})`;
+  }
+  return field;
+}
+
 function compileOrderByItem(item: OrderByItem): string {
   const dir = (item.direction ?? "asc").toUpperCase();
   const nulls = item.nulls ? ` NULLS ${item.nulls.toUpperCase()}` : "";
-  return `${item.field} ${dir}${nulls}`;
+  return `${compileFieldExpr(item.field)} ${dir}${nulls}`;
 }
 
 function compileWindowExpr(expr: WindowExpr): string {
   const fn = expr.fn.toUpperCase();
-  const arg = expr.field ?? (expr.fn === "count" ? "*" : "");
+  const arg = expr.field ? compileFieldExpr(expr.field) : expr.fn === "count" ? "*" : "";
   const overParts: string[] = [];
 
   if (expr.partitionBy && expr.partitionBy.length > 0) {
-    overParts.push(`PARTITION BY ${expr.partitionBy.join(", ")}`);
+    overParts.push(`PARTITION BY ${expr.partitionBy.map(compileFieldExpr).join(", ")}`);
   }
   const activeOrderBy = expr.orderBy?.filter((item) => !item.disabled);
   if (activeOrderBy && activeOrderBy.length > 0) {
@@ -169,7 +177,81 @@ function compileGroup<T extends { disabled?: boolean }>(
   return joined;
 }
 
+function compileSubTypeMatch(entries: ReadonlyArray<SubjectSubTypeEntry>, nullSafe: boolean): string {
+  const byType = new Map<number, number[]>();
+  for (const entry of entries) {
+    const list = byType.get(entry.subjectType) ?? [];
+    if (!list.includes(entry.platform)) {
+      list.push(entry.platform);
+    }
+    byType.set(entry.subjectType, list);
+  }
+
+  const groupClauses: string[] = [];
+  for (const [subjectType, platforms] of byType) {
+    const hasNull = platforms.includes(0);
+    const nonNull = platforms.filter((p) => p !== 0);
+    const platExpr = nullSafe ? "COALESCE(platform, 0)" : "platform";
+
+    let platformCond: string;
+    if (nullSafe) {
+      platformCond =
+        platforms.length === 1
+          ? `${platExpr} = ${platforms[0]}`
+          : `${platExpr} IN (${platforms.join(", ")})`;
+    } else if (hasNull && nonNull.length === 0) {
+      platformCond = "platform IS NULL";
+    } else if (!hasNull && nonNull.length === 1) {
+      platformCond = `platform = ${nonNull[0]}`;
+    } else if (!hasNull) {
+      platformCond = `platform IN (${nonNull.join(", ")})`;
+    } else {
+      const nonNullCond =
+        nonNull.length === 1 ? `platform = ${nonNull[0]}` : `platform IN (${nonNull.join(", ")})`;
+      platformCond = `(${nonNullCond} OR platform IS NULL)`;
+    }
+
+    groupClauses.push(`(type = ${subjectType} AND ${platformCond})`);
+  }
+
+  return groupClauses.length === 1 ? groupClauses[0] : `(${groupClauses.join(" OR ")})`;
+}
+
+function compileSubTypeCondition(op: Operator, value: ConditionValue | undefined): string {
+  if (op === "is_null") {
+    return "type NOT IN (1, 2, 4, 6)";
+  }
+  if (op === "is_not_null") {
+    return "type IN (1, 2, 4, 6)";
+  }
+  if (op === "=" || op === "!=") {
+    const entry = SUB_TYPE_BY_VALUE.get(String(value));
+    if (entry) {
+      if (op === "=") {
+        return compileSubTypeMatch([entry], false);
+      }
+      return `(type IN (1, 2, 4, 6) AND NOT ${compileSubTypeMatch([entry], true)})`;
+    }
+  }
+  if (op === "in" || op === "not_in") {
+    const rawValues = value as string[];
+    const entries = rawValues
+      .map((v) => SUB_TYPE_BY_VALUE.get(v))
+      .filter((e): e is SubjectSubTypeEntry => e !== undefined);
+    if (entries.length === rawValues.length && entries.length > 0) {
+      if (op === "in") {
+        return compileSubTypeMatch(entries, false);
+      }
+      return `(type IN (1, 2, 4, 6) AND NOT ${compileSubTypeMatch(entries, true)})`;
+    }
+  }
+  return compileOperator(compileFieldExpr("sub_type"), "string", op, value);
+}
+
 function compileWhereCondition(cond: WhereCondition): string {
+  if (cond.field === "sub_type") {
+    return compileSubTypeCondition(cond.op, cond.value);
+  }
   return compileOperator(cond.field, FIELDS[cond.field].type, cond.op, cond.value);
 }
 
