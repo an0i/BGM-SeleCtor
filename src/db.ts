@@ -42,14 +42,22 @@ export interface SubjectRow {
 
 export interface SubjectStatsRow {
   total: number;
+  min_rank: number | null;
   avg_rank: number | null;
   med_rank: number | null;
+  max_rank: number | null;
+  min_score: number | null;
   avg_score: number | null;
   med_score: number | null;
+  max_score: number | null;
+  min_score_total: number | null;
   avg_score_total: number | null;
   med_score_total: number | null;
+  max_score_total: number | null;
+  min_favorite_total: number | null;
   avg_favorite_total: number | null;
   med_favorite_total: number | null;
+  max_favorite_total: number | null;
 }
 
 export interface QueryResult<T> {
@@ -177,14 +185,22 @@ export function buildStatsSql(ast: QueryAst, skipValidation = false): string {
   });
   return `SELECT
   COUNT(*)::INTEGER AS total,
+  MIN(rank) AS min_rank,
   AVG(rank) AS avg_rank,
   MEDIAN(rank) AS med_rank,
+  MAX(rank) AS max_rank,
+  MIN(score) AS min_score,
   AVG(score) AS avg_score,
   MEDIAN(score) AS med_score,
+  MAX(score) AS max_score,
+  MIN(score_total) AS min_score_total,
   AVG(score_total) AS avg_score_total,
   MEDIAN(score_total) AS med_score_total,
+  MAX(score_total) AS max_score_total,
+  MIN(favorite_total) AS min_favorite_total,
   AVG(favorite_total) AS avg_favorite_total,
-  MEDIAN(favorite_total) AS med_favorite_total
+  MEDIAN(favorite_total) AS med_favorite_total,
+  MAX(favorite_total) AS max_favorite_total
 FROM (
 ${innerSql}
 )`;

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Button } from "@base-ui/react/button";
 import { Checkbox } from "@base-ui/react/checkbox";
 import { Input } from "@base-ui/react/input";
@@ -18,17 +18,19 @@ import type { SubjectRow } from "../db.ts";
 import { SUBJECT_TYPE_LABEL_MAP } from "../editorState.ts";
 import { getSubjectSubTypeLabel } from "../query/index.ts";
 
-export interface StatPair {
+export interface StatSummary {
+  min: number;
   avg: number;
   median: number;
+  max: number;
 }
 
 export interface SubjectStats {
   total: number;
-  rank: StatPair | null;
-  score: StatPair | null;
-  scoreTotal: StatPair | null;
-  favoriteTotal: StatPair | null;
+  rank: StatSummary | null;
+  score: StatSummary | null;
+  scoreTotal: StatSummary | null;
+  favoriteTotal: StatSummary | null;
 }
 
 interface SubjectListProps {
@@ -62,6 +64,45 @@ function formatCount(n: number): string {
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
   return String(n);
 }
+
+interface StatCardConfig {
+  key: keyof Omit<SubjectStats, "total">;
+  label: string;
+  icon: ReactNode;
+  formatValue: (n: number) => string;
+  formatExact: (n: number, isAvgOrMedian: boolean) => string;
+}
+
+const STAT_CARDS: ReadonlyArray<StatCardConfig> = [
+  {
+    key: "rank",
+    label: "排名",
+    icon: <Trophy size={14} />,
+    formatValue: (n) => Math.round(n).toLocaleString(),
+    formatExact: (n, isAvgOrMedian) => (isAvgOrMedian ? n.toFixed(1) : n.toLocaleString()),
+  },
+  {
+    key: "score",
+    label: "评分",
+    icon: <Star size={14} />,
+    formatValue: (n) => n.toFixed(2),
+    formatExact: (n) => n.toFixed(2),
+  },
+  {
+    key: "scoreTotal",
+    label: "评分人数",
+    icon: <Users size={14} />,
+    formatValue: (n) => Math.round(n).toLocaleString(),
+    formatExact: (n) => Math.round(n).toLocaleString(),
+  },
+  {
+    key: "favoriteTotal",
+    label: "收藏人数",
+    icon: <BookmarkSimple size={14} />,
+    formatValue: (n) => Math.round(n).toLocaleString(),
+    formatExact: (n) => Math.round(n).toLocaleString(),
+  },
+];
 
 export function SubjectList({
   rows,
@@ -141,45 +182,6 @@ export function SubjectList({
                   : `${rows.length.toLocaleString()} 条`}
             </span>
             <span>{loading ? "查询中…" : `耗时 ${elapsedMs.toFixed(0)} ms`}</span>
-            {stats?.rank && (
-              <span
-                title={`排名 · 平均 ${stats.rank.avg.toFixed(1)} · 中位 ${stats.rank.median.toFixed(1)}`}
-                className="inline-flex items-center gap-1"
-              >
-                <Trophy size={14} />
-                {Math.round(stats.rank.avg).toLocaleString()} /{" "}
-                {Math.round(stats.rank.median).toLocaleString()}
-              </span>
-            )}
-            {stats?.score && (
-              <span
-                title={`评分 · 平均 ${stats.score.avg.toFixed(2)} · 中位 ${stats.score.median.toFixed(2)}`}
-                className="inline-flex items-center gap-1"
-              >
-                <Star size={14} />
-                {stats.score.avg.toFixed(2)} / {stats.score.median.toFixed(2)}
-              </span>
-            )}
-            {stats?.scoreTotal && (
-              <span
-                title={`评分人数 · 平均 ${Math.round(stats.scoreTotal.avg).toLocaleString()} · 中位 ${Math.round(stats.scoreTotal.median).toLocaleString()}`}
-                className="inline-flex items-center gap-1"
-              >
-                <Users size={14} />
-                {formatCount(Math.round(stats.scoreTotal.avg))} /{" "}
-                {formatCount(Math.round(stats.scoreTotal.median))}
-              </span>
-            )}
-            {stats?.favoriteTotal && (
-              <span
-                title={`收藏人数 · 平均 ${Math.round(stats.favoriteTotal.avg).toLocaleString()} · 中位 ${Math.round(stats.favoriteTotal.median).toLocaleString()}`}
-                className="inline-flex items-center gap-1"
-              >
-                <BookmarkSimple size={14} />
-                {formatCount(Math.round(stats.favoriteTotal.avg))} /{" "}
-                {formatCount(Math.round(stats.favoriteTotal.median))}
-              </span>
-            )}
           </span>
         )}
         {showPager && (
@@ -232,6 +234,52 @@ export function SubjectList({
           </div>
         )}
       </div>
+
+      {statsEnabled &&
+        stats &&
+        (stats.rank || stats.score || stats.scoreTotal || stats.favoriteTotal) && (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {STAT_CARDS.map((card) => {
+              const summary = stats[card.key];
+              if (!summary) return null;
+              const entries: ReadonlyArray<{
+                label: string;
+                value: number;
+                isAvgOrMedian: boolean;
+              }> = [
+                { label: "最小", value: summary.min, isAvgOrMedian: false },
+                { label: "最大", value: summary.max, isAvgOrMedian: false },
+                { label: "平均", value: summary.avg, isAvgOrMedian: true },
+                { label: "中位", value: summary.median, isAvgOrMedian: true },
+              ];
+              return (
+                <div
+                  key={card.key}
+                  className="flex flex-col gap-1.5 rounded bg-surface-1 px-2.5 py-2 text-sm"
+                >
+                  <div className="flex items-center gap-1.5 font-medium text-ink">
+                    <span className="text-ink-subtle">{card.icon}</span>
+                    <span>{card.label}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                    {entries.map((entry) => (
+                      <div
+                        key={entry.label}
+                        title={`${card.label} · ${entry.label} ${card.formatExact(entry.value, entry.isAvgOrMedian)}`}
+                        className="flex items-baseline justify-between gap-1.5"
+                      >
+                        <span className="text-ink-subtle">{entry.label}</span>
+                        <span className="font-medium text-ink">
+                          {card.formatValue(entry.value)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
       {error && <div className="rounded bg-danger/10 px-2.5 py-2 text-sm text-danger">{error}</div>}
 

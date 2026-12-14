@@ -5,7 +5,7 @@ import { Input } from "@base-ui/react/input";
 import { ArrowSquareOut, Key, ShareNetwork, X } from "./components/ui/icons.ts";
 import { FilterControls } from "./components/FilterControls.tsx";
 import { ShareDialog } from "./components/ShareDialog.tsx";
-import { SubjectList, type SubjectStats } from "./components/SubjectList.tsx";
+import { SubjectList, type StatSummary, type SubjectStats } from "./components/SubjectList.tsx";
 import { buildStatsSql, runSql, type SubjectRow, type SubjectStatsRow } from "./db.ts";
 import { astToEditorState, editorStateToAst, type EditorQueryState } from "./editorState.ts";
 import { loadInitialState, type InitialAppState } from "./initialState.ts";
@@ -36,18 +36,35 @@ function setCachedStats(sql: string, stats: SubjectStats): void {
   statsCache.set(sql, stats);
 }
 
-function toStatPair(avg: number | null, median: number | null) {
-  return avg !== null && median !== null ? { avg, median } : null;
+function toStatSummary(
+  min: number | null,
+  avg: number | null,
+  median: number | null,
+  max: number | null,
+): StatSummary | null {
+  return min !== null && avg !== null && median !== null && max !== null
+    ? { min, avg, median, max }
+    : null;
 }
 
 function toSubjectStats(row: SubjectStatsRow | undefined): SubjectStats {
   if (!row || row.total === 0) return EMPTY_STATS;
   return {
     total: row.total,
-    rank: toStatPair(row.avg_rank, row.med_rank),
-    score: toStatPair(row.avg_score, row.med_score),
-    scoreTotal: toStatPair(row.avg_score_total, row.med_score_total),
-    favoriteTotal: toStatPair(row.avg_favorite_total, row.med_favorite_total),
+    rank: toStatSummary(row.min_rank, row.avg_rank, row.med_rank, row.max_rank),
+    score: toStatSummary(row.min_score, row.avg_score, row.med_score, row.max_score),
+    scoreTotal: toStatSummary(
+      row.min_score_total,
+      row.avg_score_total,
+      row.med_score_total,
+      row.max_score_total,
+    ),
+    favoriteTotal: toStatSummary(
+      row.min_favorite_total,
+      row.avg_favorite_total,
+      row.med_favorite_total,
+      row.max_favorite_total,
+    ),
   };
 }
 
