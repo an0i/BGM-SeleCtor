@@ -82,7 +82,7 @@ export function WhereConditionRow({ condition, onChange, onRemove }: WhereCondit
       ...condition,
       op: nextOp,
       value: nextValue,
-      valueEnd: nextOp === "between" ? condition.valueEnd : undefined,
+      valueEnd: nextOp === "between" ? (condition.valueEnd ?? nextValue) : undefined,
     });
   };
 

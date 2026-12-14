@@ -214,7 +214,7 @@ export function QualifyConditionRow({ condition, onChange, onRemove }: QualifyCo
               onChange({
                 ...condition,
                 op,
-                valueEnd: op === "between" ? condition.valueEnd : undefined,
+                valueEnd: op === "between" ? (condition.valueEnd ?? condition.value) : undefined,
               })
             }
           />
