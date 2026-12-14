@@ -26,13 +26,21 @@ const SCORE_BUCKETS = [
   [1, "score_1"],
 ] as const;
 
-const FAVORITE_ITEMS = [
-  ["想看", "favorite_wish"],
-  ["看过", "favorite_done"],
-  ["在看", "favorite_doing"],
-  ["搁置", "favorite_on_hold"],
-  ["抛弃", "favorite_dropped"],
+const FAVORITE_KEYS = [
+  "favorite_wish",
+  "favorite_done",
+  "favorite_doing",
+  "favorite_on_hold",
+  "favorite_dropped",
 ] as const;
+
+const FAVORITE_LABELS: Record<number, readonly string[]> = {
+  1: ["想读", "读过", "在读", "搁置", "抛弃"],
+  2: ["想看", "看过", "在看", "搁置", "抛弃"],
+  3: ["想听", "听过", "在听", "搁置", "抛弃"],
+  4: ["想玩", "玩过", "在玩", "搁置", "抛弃"],
+  6: ["想看", "看过", "在看", "搁置", "抛弃"],
+};
 
 function pct(part: number, total: number): string {
   return total > 0 ? `${((part / total) * 100).toFixed(1)}%` : "0%";
@@ -150,10 +158,10 @@ export function SubjectDetailDialog({
               </div>
 
               <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-sm text-ink-muted">
-                <span>评分 {row.score !== null ? row.score.toFixed(1) : "-"}</span>
                 <span>排名 {row.rank !== null ? `#${row.rank.toLocaleString()}` : "-"}</span>
+                <span>评分 {row.score !== null ? row.score.toFixed(1) : "-"}</span>
                 <span>评分人数 {row.score_total.toLocaleString()}</span>
-                <span>收藏 {row.favorite_total.toLocaleString()}</span>
+                <span>收藏人数 {row.favorite_total.toLocaleString()}</span>
                 <a
                   href={href}
                   target="_blank"
@@ -204,8 +212,9 @@ export function SubjectDetailDialog({
                 收藏分布（{row.favorite_total.toLocaleString()}）
               </div>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
-                {FAVORITE_ITEMS.map(([label, key]) => {
+                {FAVORITE_KEYS.map((key, i) => {
                   const count = row[key];
+                  const label = (FAVORITE_LABELS[row.type] ?? FAVORITE_LABELS[2])[i];
                   return (
                     <div
                       key={key}
