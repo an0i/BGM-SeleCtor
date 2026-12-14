@@ -248,8 +248,8 @@ export function SubjectList({
                 isAvgOrMedian: boolean;
               }> = [
                 { label: "最小", value: summary.min, isAvgOrMedian: false },
-                { label: "最大", value: summary.max, isAvgOrMedian: false },
                 { label: "平均", value: summary.avg, isAvgOrMedian: true },
+                { label: "最大", value: summary.max, isAvgOrMedian: false },
                 { label: "中位", value: summary.median, isAvgOrMedian: true },
               ];
               return (
