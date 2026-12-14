@@ -4,9 +4,9 @@ import { after, before, describe, it } from "node:test";
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
 import {
   FIELD_NAMES,
-  QueryAstSchema,
   SUBJECT_SUB_TYPE_ENTRIES,
   astToSql,
+  parseQueryAst,
 } from "../src/query/index.ts";
 import {
   EXAMPLE_MULTI_STEP_AST,
@@ -30,9 +30,9 @@ after(() => {
 });
 
 await describe("build_llm_prompt", async () => {
-  await it("keeps embedded example ASTs valid against QueryAstSchema and executable in DuckDB", async () => {
+  await it("keeps embedded example ASTs valid against parseQueryAst and executable in DuckDB", async () => {
     for (const example of [EXAMPLE_SINGLE_STEP_AST, EXAMPLE_MULTI_STEP_AST]) {
-      const parsed = QueryAstSchema.parse(example);
+      const parsed = parseQueryAst(example);
       const sql = astToSql(parsed);
       const result = await conn.runAndReadAll(sql);
       assert.ok(Array.isArray(result.getRowObjectsJson()));

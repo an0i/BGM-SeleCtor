@@ -1,9 +1,13 @@
 import {
+  ARRAY_OPS,
   FIELDS,
+  NULLARY_OPS,
   OPERATORS_BY_TYPE,
-  QueryAstSchema,
   getWindowResultType,
   isConditionGroup,
+  isValidIsoDate,
+  parseQueryAst,
+  type ConditionGroup,
   type ConditionValue,
   type FieldName,
   type FieldType,
@@ -39,6 +43,7 @@ export interface EditorWhereCondition {
   op: Operator;
   value: string;
   valueEnd?: string;
+  values?: string[];
   disabled?: boolean;
 }
 
@@ -52,6 +57,7 @@ export interface EditorQualifyCondition {
   op: Operator;
   value: string;
   valueEnd?: string;
+  values?: string[];
   disabled?: boolean;
 }
 
@@ -81,18 +87,6 @@ export interface EditorQueryState {
   steps: EditorQueryStep[];
 }
 
-export const SUBJECT_TYPE_OPTIONS = [
-  { value: "1", label: "书籍" },
-  { value: "2", label: "动画" },
-  { value: "3", label: "音乐" },
-  { value: "4", label: "游戏" },
-  { value: "6", label: "三次元" },
-] as const;
-
-export const SUBJECT_TYPE_LABEL_MAP = new Map<number, string>(
-  SUBJECT_TYPE_OPTIONS.map((opt) => [Number(opt.value), opt.label]),
-);
-
 export const NULLABLE_FIELDS = new Set<FieldName>([
   "name_cn",
   "platform",
@@ -105,16 +99,7 @@ export const NULLABLE_FIELDS = new Set<FieldName>([
 
 const IN_OP_FIELDS = new Set<FieldName>(["type", "sub_type", "platform", "year", "month"]);
 
-export const NULLARY_OPS = new Set<Operator>([
-  "is_null",
-  "is_not_null",
-  "is_empty",
-  "is_not_empty",
-]);
-
-export const ARRAY_OPS = new Set<Operator>(["in", "not_in", "has_any", "has_all"]);
-
-export const OPERATOR_LABELS: Record<Operator, string> = {
+const OPERATOR_LABELS: Record<Operator, string> = {
   "=": "=",
   "!=": "≠",
   ">": ">",
@@ -138,7 +123,7 @@ export const OPERATOR_LABELS: Record<Operator, string> = {
   is_not_empty: "不为空",
 };
 
-export interface WindowFnOption {
+interface WindowFnOption {
   value: WindowFn;
   label: string;
   needsField: boolean;
@@ -163,11 +148,9 @@ export const WINDOW_FN_MAP: Record<WindowFn, WindowFnOption> = Object.fromEntrie
   WINDOW_FN_OPTIONS.map((opt) => [opt.value, opt]),
 ) as Record<WindowFn, WindowFnOption>;
 
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
 let idCounter = 0;
 
-export function createId(prefix = "node"): string {
+function createId(prefix: string): string {
   idCounter += 1;
   return `${prefix}_${idCounter}`;
 }
@@ -180,11 +163,11 @@ export function getOperatorsForField(
   const nullable = NULLABLE_FIELDS.has(field);
   const allOps = OPERATORS_BY_TYPE[fieldType] as readonly Operator[];
 
-  const preferredOrder =
+  const preferredOrder: readonly Operator[] =
     field === "sub_type"
-      ? (["=", "!=", "in", "not_in"] as const)
+      ? ["=", "!=", "in", "not_in"]
       : fieldType === "string"
-        ? ([
+        ? [
             "contains",
             "not_contains",
             "=",
@@ -195,25 +178,21 @@ export function getOperatorsForField(
             "not_in",
             "is_null",
             "is_not_null",
-          ] as const)
+          ]
         : fieldType === "string_list" || fieldType === "tag_list"
-          ? (["has_any", "has_all", "not_has", "has", "is_not_empty", "is_empty"] as const)
+          ? ["has_any", "has_all", "not_has", "has", "is_not_empty", "is_empty"]
           : allOps;
 
   const listToFilter: readonly Operator[] =
-    currentOp && !preferredOrder.includes(currentOp as never)
+    currentOp && !preferredOrder.includes(currentOp)
       ? [...preferredOrder, currentOp]
       : preferredOrder;
 
   return listToFilter
     .filter((op) => {
       if (op === currentOp) return true;
-      if (!nullable && (op === "is_null" || op === "is_not_null")) {
-        return false;
-      }
-      if ((op === "in" || op === "not_in") && !IN_OP_FIELDS.has(field)) {
-        return false;
-      }
+      if (!nullable && (op === "is_null" || op === "is_not_null")) return false;
+      if ((op === "in" || op === "not_in") && !IN_OP_FIELDS.has(field)) return false;
       if (
         (fieldType === "string_list" || fieldType === "tag_list") &&
         op !== "has_any" &&
@@ -237,21 +216,9 @@ export function getOperatorsForWindowType(
   resultType: FieldType,
 ): Array<{ value: Operator; label: string }> {
   const ops = OPERATORS_BY_TYPE[resultType] as readonly Operator[];
-  const preferredOrder =
+  const preferredOrder: readonly Operator[] =
     resultType === "number"
-      ? ([
-          "<=",
-          "<",
-          "=",
-          "!=",
-          ">",
-          ">=",
-          "between",
-          "in",
-          "not_in",
-          "is_null",
-          "is_not_null",
-        ] as const)
+      ? ["<=", "<", "=", "!=", ">", ">=", "between", "in", "not_in", "is_null", "is_not_null"]
       : ops;
   return preferredOrder.map((op) => ({ value: op, label: OPERATOR_LABELS[op] }));
 }
@@ -305,12 +272,15 @@ export function createDefaultOrderByItem(
 }
 
 export function createDefaultWhereCondition(field: FieldName = "type"): EditorWhereCondition {
+  const op = getDefaultOpForField(field);
+  const defaultVal = getDefaultValueForField(field);
   return {
     id: createId("where"),
     kind: "condition",
     field,
-    op: getDefaultOpForField(field),
-    value: getDefaultValueForField(field),
+    op,
+    value: ARRAY_OPS.has(op) ? "" : defaultVal,
+    ...(ARRAY_OPS.has(op) ? { values: defaultVal ? [defaultVal] : [] } : {}),
   };
 }
 
@@ -357,9 +327,7 @@ export function createDefaultQueryStep(index = 1): EditorQueryStep {
 }
 
 export function createEmptyEditorState(): EditorQueryState {
-  return {
-    steps: [createDefaultQueryStep(1)],
-  };
+  return { steps: [createDefaultQueryStep(1)] };
 }
 
 export function createDefaultAst(): QueryAst {
@@ -402,18 +370,32 @@ export function createPresetAst(): QueryAst {
   };
 }
 
-function splitListDraft(raw: string): string[] {
-  return raw
-    .split(/[,，]/)
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0);
-}
+export function applyOperatorTransition<
+  T extends { op: Operator; value: string; valueEnd?: string; values?: string[] },
+>(condition: T, nextOp: Operator, fallbackScalar?: string): T {
+  const prevIsArray = ARRAY_OPS.has(condition.op);
+  const nextIsArray = ARRAY_OPS.has(nextOp);
 
-function isValidIsoDate(raw: string): boolean {
-  if (!ISO_DATE_RE.test(raw)) return false;
-  const [y, m, d] = raw.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  let nextValue = condition.value;
+  let nextValues = condition.values;
+
+  if (nextIsArray && !prevIsArray) {
+    const trimmed = condition.value.trim();
+    nextValues = trimmed ? [trimmed] : [];
+  } else if (!nextIsArray && prevIsArray) {
+    nextValue = condition.values?.[0] ?? fallbackScalar ?? "";
+    nextValues = undefined;
+  } else if (!nextIsArray && fallbackScalar !== undefined && !nextValue.trim()) {
+    nextValue = fallbackScalar;
+  }
+
+  return {
+    ...condition,
+    op: nextOp,
+    value: nextValue,
+    values: nextIsArray ? (nextValues ?? []) : undefined,
+    valueEnd: nextOp === "between" ? (condition.valueEnd ?? nextValue) : undefined,
+  };
 }
 
 function parseScalar(type: FieldType, raw: string): ScalarValue | null {
@@ -442,6 +424,7 @@ function compileValue(
   op: Operator,
   rawValue: string,
   rawValueEnd: string | undefined,
+  rawValues: ReadonlyArray<string> | undefined,
   label: string,
   warnings: string[],
 ): { ok: true; value?: ConditionValue } | { ok: false } {
@@ -460,9 +443,8 @@ function compileValue(
   }
 
   if (ARRAY_OPS.has(op)) {
-    const parts = splitListDraft(rawValue);
     const parsed: ScalarValue[] = [];
-    for (const part of parts) {
+    for (const part of rawValues ?? []) {
       const val = parseScalar(type, part);
       if (val !== null) {
         parsed.push(val);
@@ -484,61 +466,35 @@ function compileValue(
 }
 
 function compileOrderBy(items: ReadonlyArray<EditorOrderByItem>): OrderByItem[] {
-  return items.map((item) => {
-    const out: OrderByItem = {
-      field: item.field,
-      direction: item.direction,
-    };
-    if (item.nulls) {
-      out.nulls = item.nulls;
-    }
-    if (item.disabled) {
-      out.disabled = true;
-    }
-    return out;
-  });
+  return items.map((item) => ({
+    field: item.field,
+    direction: item.direction,
+    ...(item.nulls ? { nulls: item.nulls } : {}),
+    ...(item.disabled ? { disabled: true } : {}),
+  }));
 }
 
-function compileWhereGroup(
-  group: EditorConditionGroup<EditorWhereCondition>,
+function compileConditionGroup<TEditor extends { disabled?: boolean }, TAst>(
+  group: EditorConditionGroup<TEditor>,
+  compileLeaf: (leaf: TEditor, warnings: string[]) => TAst | null,
   warnings: string[],
   parentDisabled = false,
-): WhereGroup | undefined {
+): ConditionGroup<TAst> | undefined {
   const groupDisabled = parentDisabled || Boolean(group.disabled);
-  const compiledItems: WhereGroup["items"] = [];
+  const compiledItems: Array<TAst | ConditionGroup<TAst>> = [];
 
   for (const item of group.items) {
-    if (item.kind === "group") {
-      const sub = compileWhereGroup(item, warnings, groupDisabled);
-      if (sub) {
-        compiledItems.push(sub);
-      }
+    if ("kind" in item && item.kind === "group") {
+      const sub = compileConditionGroup(item, compileLeaf, warnings, groupDisabled);
+      if (sub) compiledItems.push(sub);
     } else {
-      const fieldDef = FIELDS[item.field];
-      const itemWarnings = groupDisabled || item.disabled ? [] : warnings;
-      const res = compileValue(
-        fieldDef.type,
-        item.op,
-        item.value,
-        item.valueEnd,
-        fieldDef.label,
-        itemWarnings,
-      );
-      if (res.ok) {
-        const cond: WhereCondition = {
-          field: item.field,
-          op: item.op,
-          ...(res.value !== undefined ? { value: res.value } : {}),
-          ...(item.disabled ? { disabled: true } : {}),
-        };
-        compiledItems.push(cond);
-      }
+      const leaf = item as TEditor;
+      const compiled = compileLeaf(leaf, groupDisabled || leaf.disabled ? [] : warnings);
+      if (compiled !== null) compiledItems.push(compiled);
     }
   }
 
-  if (compiledItems.length === 0) {
-    return undefined;
-  }
+  if (compiledItems.length === 0) return undefined;
 
   return {
     logic: group.logic,
@@ -548,61 +504,55 @@ function compileWhereGroup(
   };
 }
 
-function compileQualifyGroup(
-  group: EditorConditionGroup<EditorQualifyCondition>,
-  warnings: string[],
-  parentDisabled = false,
-): QualifyGroup | undefined {
-  const groupDisabled = parentDisabled || Boolean(group.disabled);
-  const compiledItems: QualifyGroup["items"] = [];
-
-  for (const item of group.items) {
-    if (item.kind === "group") {
-      const sub = compileQualifyGroup(item, warnings, groupDisabled);
-      if (sub) {
-        compiledItems.push(sub);
-      }
-    } else {
-      const fnMeta = WINDOW_FN_MAP[item.fn];
-      const windowExpr: WindowExpr = {
-        fn: item.fn,
-        ...(fnMeta.needsField || (fnMeta.optionalField && item.field)
-          ? { field: item.field ?? "score" }
-          : {}),
-        ...(item.partitionBy.length > 0 ? { partitionBy: [...item.partitionBy] } : {}),
-        ...(item.orderBy.length > 0 ? { orderBy: compileOrderBy(item.orderBy) } : {}),
-      };
-      const resultType = getWindowResultType(windowExpr);
-      const itemWarnings = groupDisabled || item.disabled ? [] : warnings;
-      const res = compileValue(
-        resultType,
-        item.op,
-        item.value,
-        item.valueEnd,
-        `窗口函数 ${fnMeta.label}`,
-        itemWarnings,
-      );
-      if (res.ok) {
-        const cond: QualifyCondition = {
-          window: windowExpr,
-          op: item.op,
-          ...(res.value !== undefined ? { value: res.value } : {}),
-          ...(item.disabled ? { disabled: true } : {}),
-        };
-        compiledItems.push(cond);
-      }
-    }
-  }
-
-  if (compiledItems.length === 0) {
-    return undefined;
-  }
-
+function compileWhereLeaf(item: EditorWhereCondition, warnings: string[]): WhereCondition | null {
+  const fieldDef = FIELDS[item.field];
+  const res = compileValue(
+    fieldDef.type,
+    item.op,
+    item.value,
+    item.valueEnd,
+    item.values,
+    fieldDef.label,
+    warnings,
+  );
+  if (!res.ok) return null;
   return {
-    logic: group.logic,
-    ...(group.not ? { not: true } : {}),
-    ...(group.disabled ? { disabled: true } : {}),
-    items: compiledItems,
+    field: item.field,
+    op: item.op,
+    ...(res.value !== undefined ? { value: res.value } : {}),
+    ...(item.disabled ? { disabled: true } : {}),
+  };
+}
+
+function compileQualifyLeaf(
+  item: EditorQualifyCondition,
+  warnings: string[],
+): QualifyCondition | null {
+  const fnMeta = WINDOW_FN_MAP[item.fn];
+  const windowExpr: WindowExpr = {
+    fn: item.fn,
+    ...(fnMeta.needsField || (fnMeta.optionalField && item.field)
+      ? { field: item.field ?? "score" }
+      : {}),
+    ...(item.partitionBy.length > 0 ? { partitionBy: [...item.partitionBy] } : {}),
+    ...(item.orderBy.length > 0 ? { orderBy: compileOrderBy(item.orderBy) } : {}),
+  };
+  const resultType = getWindowResultType(windowExpr);
+  const res = compileValue(
+    resultType,
+    item.op,
+    item.value,
+    item.valueEnd,
+    item.values,
+    `窗口函数 ${fnMeta.label}`,
+    warnings,
+  );
+  if (!res.ok) return null;
+  return {
+    window: windowExpr,
+    op: item.op,
+    ...(res.value !== undefined ? { value: res.value } : {}),
+    ...(item.disabled ? { disabled: true } : {}),
   };
 }
 
@@ -632,8 +582,18 @@ function sanitizeCteName(
 
 function compileEditorStep(step: EditorQueryStep, warnings: string[]): QueryStep {
   const stepDisabled = Boolean(step.disabled);
-  const where = compileWhereGroup(step.where, warnings, stepDisabled);
-  const qualify = compileQualifyGroup(step.qualify, warnings, stepDisabled);
+  const where: WhereGroup | undefined = compileConditionGroup(
+    step.where,
+    compileWhereLeaf,
+    warnings,
+    stepDisabled,
+  );
+  const qualify: QualifyGroup | undefined = compileConditionGroup(
+    step.qualify,
+    compileQualifyLeaf,
+    warnings,
+    stepDisabled,
+  );
   const orderBy = compileOrderBy(step.orderBy);
 
   const out: QueryStep = {};
@@ -657,8 +617,7 @@ export function editorStateToAst(state: EditorQueryState): {
   }
 
   if (state.steps.length === 1 && !state.steps[0].disabled) {
-    const step = compileEditorStep(state.steps[0], warnings);
-    return { ast: QueryAstSchema.parse(step), warnings };
+    return { ast: compileEditorStep(state.steps[0], warnings), warnings };
   }
 
   const usedNames = new Set<string>();
@@ -672,13 +631,13 @@ export function editorStateToAst(state: EditorQueryState): {
     return compiled;
   });
 
-  return { ast: QueryAstSchema.parse({ steps: compiledSteps }), warnings };
+  return { ast: { steps: compiledSteps }, warnings };
 }
 
-function valueToStrings(
+function valueToDraft(
   op: Operator,
   value: ConditionValue | undefined,
-): { value: string; valueEnd?: string } {
+): { value: string; valueEnd?: string; values?: string[] } {
   if (NULLARY_OPS.has(op) || value === undefined) {
     return { value: "" };
   }
@@ -688,8 +647,8 @@ function valueToStrings(
       valueEnd: String(value[1] ?? ""),
     };
   }
-  if (Array.isArray(value)) {
-    return { value: value.map(String).join(", ") };
+  if (ARRAY_OPS.has(op) && Array.isArray(value)) {
+    return { value: "", values: value.map(String) };
   }
   return { value: String(value) };
 }
@@ -705,9 +664,12 @@ function orderByFromAst(items?: ReadonlyArray<OrderByItem>): EditorOrderByItem[]
   }));
 }
 
-function whereGroupFromAst(group?: WhereGroup): EditorConditionGroup<EditorWhereCondition> {
+function groupFromAst<TAst, TEditor>(
+  group: ConditionGroup<TAst> | undefined,
+  leafFromAst: (leaf: TAst) => TEditor,
+): EditorConditionGroup<TEditor> {
   if (!group) {
-    return createDefaultGroup<EditorWhereCondition>("and", []);
+    return createDefaultGroup<TEditor>("and", []);
   }
   return {
     id: createId("group"),
@@ -715,52 +677,36 @@ function whereGroupFromAst(group?: WhereGroup): EditorConditionGroup<EditorWhere
     logic: group.logic,
     not: Boolean(group.not),
     ...(group.disabled ? { disabled: true } : {}),
-    items: group.items.map((node) => {
-      if (isConditionGroup(node)) {
-        return whereGroupFromAst(node);
-      }
-      const { value, valueEnd } = valueToStrings(node.op, node.value);
-      return {
-        id: createId("where"),
-        kind: "condition",
-        field: node.field,
-        op: node.op,
-        value,
-        valueEnd,
-        ...(node.disabled ? { disabled: true } : {}),
-      };
-    }),
+    items: group.items.map((node) =>
+      isConditionGroup(node) ? groupFromAst(node, leafFromAst) : leafFromAst(node),
+    ),
   };
 }
 
-function qualifyGroupFromAst(group?: QualifyGroup): EditorConditionGroup<EditorQualifyCondition> {
-  if (!group) {
-    return createDefaultGroup<EditorQualifyCondition>("and", []);
-  }
+function whereLeafFromAst(node: WhereCondition): EditorWhereCondition {
+  const draft = valueToDraft(node.op, node.value);
   return {
-    id: createId("group"),
-    kind: "group",
-    logic: group.logic,
-    not: Boolean(group.not),
-    ...(group.disabled ? { disabled: true } : {}),
-    items: group.items.map((node) => {
-      if (isConditionGroup(node)) {
-        return qualifyGroupFromAst(node);
-      }
-      const { value, valueEnd } = valueToStrings(node.op, node.value);
-      return {
-        id: createId("qualify"),
-        kind: "condition",
-        fn: node.window.fn,
-        field: node.window.field,
-        partitionBy: node.window.partitionBy ? [...node.window.partitionBy] : [],
-        orderBy: orderByFromAst(node.window.orderBy),
-        op: node.op,
-        value,
-        valueEnd,
-        ...(node.disabled ? { disabled: true } : {}),
-      };
-    }),
+    id: createId("where"),
+    kind: "condition",
+    field: node.field,
+    op: node.op,
+    ...draft,
+    ...(node.disabled ? { disabled: true } : {}),
+  };
+}
+
+function qualifyLeafFromAst(node: QualifyCondition): EditorQualifyCondition {
+  const draft = valueToDraft(node.op, node.value);
+  return {
+    id: createId("qualify"),
+    kind: "condition",
+    fn: node.window.fn,
+    field: node.window.field,
+    partitionBy: node.window.partitionBy ? [...node.window.partitionBy] : [],
+    orderBy: orderByFromAst(node.window.orderBy),
+    op: node.op,
+    ...draft,
+    ...(node.disabled ? { disabled: true } : {}),
   };
 }
 
@@ -769,16 +715,16 @@ function stepFromAst(step: QueryStep, index: number): EditorQueryStep {
     id: createId("step"),
     name: step.name ?? `step_${index + 1}`,
     ...(step.disabled ? { disabled: true } : {}),
-    where: whereGroupFromAst(step.where),
-    qualify: qualifyGroupFromAst(step.qualify),
+    where: groupFromAst(step.where, whereLeafFromAst),
+    qualify: groupFromAst(step.qualify, qualifyLeafFromAst),
     orderBy: orderByFromAst(step.orderBy),
     limit: step.limit ?? null,
     offset: step.offset ?? null,
   };
 }
 
-export function astToEditorState(ast: QueryAst): EditorQueryState {
-  const parsed = QueryAstSchema.parse(ast);
+export function astToEditorState(ast: QueryAst, skipValidation = false): EditorQueryState {
+  const parsed = skipValidation ? ast : parseQueryAst(ast);
   if (parsed.steps && parsed.steps.length > 0) {
     return {
       steps: parsed.steps.map((step, idx) => stepFromAst(step, idx)),

@@ -2,72 +2,72 @@ import { useState, type KeyboardEvent } from "react";
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
 import { X } from "./icons.ts";
+import { INPUT_CLASS } from "./editorOptions.ts";
 import { TagSuggestInput } from "./TagSuggestInput.tsx";
 import type { TagSuggestionPage } from "../../tagSuggestions.ts";
 
 interface ChipInputProps {
-  value: string;
-  onValueChange: (nextValue: string) => void;
+  values: ReadonlyArray<string>;
+  onValuesChange: (nextValues: string[]) => void;
   inputType?: "text" | "number";
-  fetchSuggestions?: (query: string, page: number) => Promise<TagSuggestionPage>;
+  fetchSuggestions?: (
+    query: string,
+    page: number,
+    excludeNames?: ReadonlyArray<string>,
+  ) => Promise<TagSuggestionPage>;
   placeholder?: string;
   ariaLabel?: string;
 }
 
-function parseChips(raw: string): string[] {
-  return raw
-    .split(/[,，]/)
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0);
-}
-
 export function ChipInput({
-  value,
-  onValueChange,
+  values,
+  onValuesChange,
   inputType = "text",
   fetchSuggestions,
   placeholder = "输入后按回车",
   ariaLabel,
 }: ChipInputProps) {
   const [draft, setDraft] = useState("");
-  const chips = parseChips(value);
 
-  const commitDraft = (rawInput: string) => {
-    const incoming = parseChips(rawInput);
-    if (incoming.length === 0) {
+  const addChip = (rawItem: string) => {
+    const trimmed = rawItem.trim();
+    if (!trimmed) {
       setDraft("");
       return;
     }
-    const next = [...chips];
-    for (const item of incoming) {
-      if (inputType === "number" && !Number.isFinite(Number(item))) {
-        continue;
-      }
-      if (!next.includes(item)) {
-        next.push(item);
-      }
+    if (inputType === "number" && !Number.isFinite(Number(trimmed))) {
+      setDraft("");
+      return;
     }
-    onValueChange(next.join(", "));
+    if (!values.includes(trimmed)) {
+      onValuesChange([...values, trimmed]);
+    }
     setDraft("");
   };
 
   const handleRemove = (target: string) => {
-    onValueChange(chips.filter((item) => item !== target).join(", "));
+    onValuesChange(values.filter((item) => item !== target));
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" || e.key === "," || e.key === "，") {
+    if (e.key === "Enter") {
       e.preventDefault();
-      commitDraft(draft);
-    } else if (e.key === "Backspace" && draft === "" && chips.length > 0) {
+      addChip(draft);
+    } else if (e.key === "Backspace" && draft === "" && values.length > 0) {
       e.preventDefault();
-      onValueChange(chips.slice(0, -1).join(", "));
+      onValuesChange(values.slice(0, -1));
+    }
+  };
+
+  const handleBlur = () => {
+    if (draft.trim()) {
+      addChip(draft);
     }
   };
 
   return (
     <div className="inline-flex flex-wrap items-center gap-1">
-      {chips.map((chip) => (
+      {values.map((chip) => (
         <Button
           key={chip}
           type="button"
@@ -85,21 +85,11 @@ export function ChipInput({
           placeholder={placeholder}
           value={draft}
           fetchSuggestions={fetchSuggestions}
-          excludeNames={chips}
-          onSelectSuggestion={(name) => commitDraft(name)}
-          onValueChange={(nextDraft) => {
-            if (nextDraft.includes(",") || nextDraft.includes("，")) {
-              commitDraft(nextDraft);
-            } else {
-              setDraft(nextDraft);
-            }
-          }}
+          excludeNames={values}
+          onSelectSuggestion={addChip}
+          onValueChange={setDraft}
           onKeyDown={handleKeyDown}
-          onBlur={() => {
-            if (draft.trim()) {
-              commitDraft(draft);
-            }
-          }}
+          onBlur={handleBlur}
         />
       ) : (
         <Input
@@ -107,22 +97,10 @@ export function ChipInput({
           type={inputType}
           placeholder={placeholder}
           value={draft}
-          onValueChange={(nextDraft) => {
-            if (nextDraft.includes(",") || nextDraft.includes("，")) {
-              commitDraft(nextDraft);
-            } else {
-              setDraft(nextDraft);
-            }
-          }}
+          onValueChange={setDraft}
           onKeyDown={handleKeyDown}
-          onBlur={() => {
-            if (draft.trim()) {
-              commitDraft(draft);
-            }
-          }}
-          className={`h-8 field-sizing-content rounded border border-line bg-surface-1 px-2.5 text-sm text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${
-            inputType === "number" ? "min-w-36" : "min-w-32"
-          }`}
+          onBlur={handleBlur}
+          className={`${INPUT_CLASS} ${inputType === "number" ? "min-w-36" : "min-w-32"}`}
         />
       )}
     </div>

@@ -1,3 +1,15 @@
+export const SUBJECT_TYPE_OPTIONS = [
+  { value: "1", label: "书籍" },
+  { value: "2", label: "动画" },
+  { value: "3", label: "音乐" },
+  { value: "4", label: "游戏" },
+  { value: "6", label: "三次元" },
+] as const;
+
+export const SUBJECT_TYPE_LABEL_MAP = new Map<number, string>(
+  SUBJECT_TYPE_OPTIONS.map((opt) => [Number(opt.value), opt.label]),
+);
+
 export interface SubjectSubTypeEntry {
   readonly subjectType: number;
   readonly subjectTypeLabel: string;
@@ -58,14 +70,6 @@ export const SUBJECT_SUB_TYPE_ENTRIES: ReadonlyArray<SubjectSubTypeEntry> = RAW_
     value: `${entry.subjectTypeLabel} · ${entry.platformLabel}`,
   }),
 );
-
-export const SUBJECT_SUB_TYPE_OPTIONS: ReadonlyArray<{
-  readonly value: string;
-  readonly label: string;
-}> = SUBJECT_SUB_TYPE_ENTRIES.map((entry) => ({
-  value: entry.value,
-  label: entry.value,
-}));
 
 export const SUBJECT_SUB_TYPE_GROUPS: ReadonlyArray<{
   readonly label: string;

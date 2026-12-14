@@ -1,25 +1,27 @@
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
-import { Eye, EyeSlash, Trash, X } from "./ui/icons.ts";
+import { X } from "./ui/icons.ts";
 import { BaseSelect } from "./ui/BaseSelect.tsx";
 import { ChipInput } from "./ui/ChipInput.tsx";
+import { BOOLEAN_OPTIONS, FIELD_OPTIONS, INPUT_CLASS } from "./ui/editorOptions.ts";
+import { RemoveIconButton, ToggleDisableButton } from "./ui/EditorPrimitives.tsx";
 import { MultiEnumControl } from "./ui/MultiEnumControl.tsx";
 import { SegmentedControl } from "./ui/SegmentedControl.tsx";
 import { TagSuggestInput } from "./ui/TagSuggestInput.tsx";
 import { searchMetaTagSuggestions, searchTagSuggestions } from "../tagSuggestions.ts";
 import {
-  ARRAY_OPS,
-  NULLARY_OPS,
-  SUBJECT_TYPE_OPTIONS,
+  applyOperatorTransition,
   getDefaultOpForField,
   getDefaultValueForField,
   getOperatorsForField,
   type EditorWhereCondition,
 } from "../editorState.ts";
 import {
-  FIELD_NAMES,
+  ARRAY_OPS,
   FIELDS,
+  NULLARY_OPS,
   SUBJECT_SUB_TYPE_GROUPS,
+  SUBJECT_TYPE_OPTIONS,
   type FieldName,
   type Operator,
 } from "../query/index.ts";
@@ -30,60 +32,30 @@ interface WhereConditionRowProps {
   onRemove: () => void;
 }
 
-const FIELD_OPTIONS = FIELD_NAMES.map((key) => ({
-  value: key,
-  label: FIELDS[key].label,
-}));
-
-const BOOLEAN_OPTIONS = [
-  { value: "true", label: "是" },
-  { value: "false", label: "否" },
-];
-
-const INPUT_CLASS =
-  "h-8 field-sizing-content rounded border border-line bg-surface-1 px-2.5 text-sm text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
-
 export function WhereConditionRow({ condition, onChange, onRemove }: WhereConditionRowProps) {
   const fieldDef = FIELDS[condition.field];
   const operatorOptions = getOperatorsForField(condition.field, condition.op);
+  const selectedValues = condition.values ?? [];
 
   const handleFieldChange = (nextField: FieldName) => {
+    const nextOp = getDefaultOpForField(nextField);
+    const defaultVal = getDefaultValueForField(nextField);
     onChange({
       ...condition,
       field: nextField,
-      op: getDefaultOpForField(nextField),
-      value: getDefaultValueForField(nextField),
+      op: nextOp,
+      value: ARRAY_OPS.has(nextOp) ? "" : defaultVal,
       valueEnd: undefined,
+      values: ARRAY_OPS.has(nextOp) ? (defaultVal ? [defaultVal] : []) : undefined,
     });
   };
 
   const handleOperatorChange = (nextOp: Operator) => {
-    let nextValue = condition.value;
-    if (
-      (condition.field === "type" || condition.field === "sub_type") &&
-      (nextOp === "=" || nextOp === "!=")
-    ) {
-      const first = condition.value
-        .split(/[,，]/)
-        .map((v) => v.trim())
-        .find((v) => v.length > 0);
-      nextValue = first ?? getDefaultValueForField(condition.field);
-    } else if (
-      (fieldDef.type === "string_list" || fieldDef.type === "tag_list") &&
-      (nextOp === "has" || nextOp === "not_has")
-    ) {
-      const first = condition.value
-        .split(/[,，]/)
-        .map((v) => v.trim())
-        .find((v) => v.length > 0);
-      nextValue = first ?? "";
-    }
-    onChange({
-      ...condition,
-      op: nextOp,
-      value: nextValue,
-      valueEnd: nextOp === "between" ? (condition.valueEnd ?? nextValue) : undefined,
-    });
+    const fallback =
+      condition.field === "type" || condition.field === "sub_type"
+        ? getDefaultValueForField(condition.field)
+        : undefined;
+    onChange(applyOperatorTransition(condition, nextOp, fallback));
   };
 
   const isNullary = NULLARY_OPS.has(condition.op);
@@ -104,17 +76,10 @@ export function WhereConditionRow({ condition, onChange, onRemove }: WhereCondit
     (condition.op === "has" || condition.op === "not_has");
   const isChipListInput = !isSubjectTypeEnum && !isSubTypeEnum && ARRAY_OPS.has(condition.op);
 
-  const selectedSubTypes = isSubTypeEnum
-    ? condition.value
-        .split(/[,，]/)
-        .map((v) => v.trim())
-        .filter((v) => v.length > 0)
-    : [];
-
   const availableSubTypeGroups = isSubTypeEnum
     ? SUBJECT_SUB_TYPE_GROUPS.map((group) => ({
         label: group.label,
-        options: group.options.filter((opt) => !selectedSubTypes.includes(opt.value)),
+        options: group.options.filter((opt) => !selectedValues.includes(opt.value)),
       })).filter((group) => group.options.length > 0)
     : [];
 
@@ -131,6 +96,13 @@ export function WhereConditionRow({ condition, onChange, onRemove }: WhereCondit
       : fieldDef.type === "number" && !isChipListInput
         ? "number"
         : "text";
+
+  const sizedInputClass =
+    inputType === "number"
+      ? `${INPUT_CLASS} min-w-24`
+      : inputType === "text"
+        ? `${INPUT_CLASS} min-w-36`
+        : INPUT_CLASS;
 
   const hideOperator = fieldDef.type === "boolean" && condition.op === "=";
   const isDisabled = Boolean(condition.disabled);
@@ -181,12 +153,9 @@ export function WhereConditionRow({ condition, onChange, onRemove }: WhereCondit
           (condition.op === "in" || condition.op === "not_in") && (
             <MultiEnumControl
               ariaLabel="条目类型多选"
-              value={condition.value
-                .split(/[,，]/)
-                .map((v) => v.trim())
-                .filter((v) => v.length > 0)}
+              value={selectedValues}
               options={SUBJECT_TYPE_OPTIONS}
-              onValueChange={(values) => onChange({ ...condition, value: values.join(", ") })}
+              onValueChange={(values) => onChange({ ...condition, values })}
             />
           )}
 
@@ -201,14 +170,14 @@ export function WhereConditionRow({ condition, onChange, onRemove }: WhereCondit
 
         {!isNullary && isSubTypeEnum && (condition.op === "in" || condition.op === "not_in") && (
           <div className="inline-flex flex-wrap items-center gap-1">
-            {selectedSubTypes.map((subType) => (
+            {selectedValues.map((subType) => (
               <Button
                 key={subType}
                 type="button"
                 onClick={() =>
                   onChange({
                     ...condition,
-                    value: selectedSubTypes.filter((item) => item !== subType).join(", "),
+                    values: selectedValues.filter((item) => item !== subType),
                   })
                 }
                 aria-label={`移除 ${subType}`}
@@ -225,11 +194,8 @@ export function WhereConditionRow({ condition, onChange, onRemove }: WhereCondit
                 placeholder="+ 添加细分类型"
                 groups={availableSubTypeGroups}
                 onValueChange={(next) => {
-                  if (!next || selectedSubTypes.includes(next)) return;
-                  onChange({
-                    ...condition,
-                    value: [...selectedSubTypes, next].join(", "),
-                  });
+                  if (!next || selectedValues.includes(next)) return;
+                  onChange({ ...condition, values: [...selectedValues, next] });
                 }}
                 className="text-ink-muted"
               />
@@ -245,13 +211,7 @@ export function WhereConditionRow({ condition, onChange, onRemove }: WhereCondit
               step={condition.field === "score" ? "0.1" : undefined}
               value={condition.value}
               onValueChange={(value) => onChange({ ...condition, value })}
-              className={
-                inputType === "number"
-                  ? `${INPUT_CLASS} min-w-24`
-                  : inputType === "text"
-                    ? `${INPUT_CLASS} min-w-36`
-                    : INPUT_CLASS
-              }
+              className={sizedInputClass}
             />
             <span className="text-sm text-ink-subtle">~</span>
             <Input
@@ -260,13 +220,7 @@ export function WhereConditionRow({ condition, onChange, onRemove }: WhereCondit
               step={condition.field === "score" ? "0.1" : undefined}
               value={condition.valueEnd ?? ""}
               onValueChange={(valueEnd) => onChange({ ...condition, valueEnd })}
-              className={
-                inputType === "number"
-                  ? `${INPUT_CLASS} min-w-24`
-                  : inputType === "text"
-                    ? `${INPUT_CLASS} min-w-36`
-                    : INPUT_CLASS
-              }
+              className={sizedInputClass}
             />
           </>
         )}
@@ -293,8 +247,8 @@ export function WhereConditionRow({ condition, onChange, onRemove }: WhereCondit
                   ? "输入标签后按回车"
                   : "输入后按回车"
             }
-            value={condition.value}
-            onValueChange={(value) => onChange({ ...condition, value })}
+            values={selectedValues}
+            onValuesChange={(values) => onChange({ ...condition, values })}
           />
         )}
 
@@ -312,40 +266,17 @@ export function WhereConditionRow({ condition, onChange, onRemove }: WhereCondit
               placeholder="输入值"
               value={condition.value}
               onValueChange={(value) => onChange({ ...condition, value })}
-              className={
-                inputType === "number"
-                  ? `${INPUT_CLASS} min-w-24`
-                  : inputType === "text"
-                    ? `${INPUT_CLASS} min-w-36`
-                    : INPUT_CLASS
-              }
+              className={sizedInputClass}
             />
           )}
       </div>
 
-      <Button
-        type="button"
-        onClick={() => onChange({ ...condition, disabled: isDisabled ? undefined : true })}
-        aria-pressed={isDisabled}
-        aria-label={isDisabled ? "恢复启用条件" : "临时禁用条件"}
-        title={isDisabled ? "已禁用，点击启用" : "临时禁用"}
-        className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${
-          isDisabled
-            ? "bg-surface-2 text-ink-muted hover:bg-surface-3 hover:text-ink"
-            : "text-ink-subtle hover:bg-control-hover hover:text-ink"
-        }`}
-      >
-        {isDisabled ? <EyeSlash size={15} /> : <Eye size={15} />}
-      </Button>
-
-      <Button
-        type="button"
-        onClick={onRemove}
-        aria-label="删除条件"
-        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded text-ink-subtle hover:bg-danger/10 hover:text-danger focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-      >
-        <Trash size={15} />
-      </Button>
+      <ToggleDisableButton
+        disabled={isDisabled}
+        ariaLabel={isDisabled ? "恢复启用条件" : "临时禁用条件"}
+        onToggle={() => onChange({ ...condition, disabled: isDisabled ? undefined : true })}
+      />
+      <RemoveIconButton onClick={onRemove} ariaLabel="删除条件" />
     </div>
   );
 }

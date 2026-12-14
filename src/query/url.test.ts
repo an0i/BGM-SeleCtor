@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
 import {
-  astToSearchParams,
   astToShareCode,
+  astToShareOutputs,
   astToSql,
   astToUrl,
+  hasQueryParam,
   shareInputToAst,
   urlToAst,
-  urlToSql,
   type QueryAst,
 } from "./index.ts";
 
@@ -36,7 +36,9 @@ await describe("url <-> ast -> sql", async () => {
     );
     assert.deepEqual(await urlToAst(""), {});
     assert.deepEqual(await urlToAst("https://bgm.example/?foo=1"), {});
-    assert.equal(await urlToSql(""), "SELECT *\nFROM subject");
+    assert.equal(hasQueryParam("https://bgm.example/?foo=1"), false);
+    assert.equal(hasQueryParam("https://bgm.example/#q=e30"), true);
+    assert.equal(astToSql(await urlToAst("")), "SELECT *\nFROM subject");
   });
 
   await it("round-trips complex Chinese/nested WHERE + QUALIFY queries via full URL, query string, URL, and URLSearchParams", async () => {
@@ -87,9 +89,9 @@ await describe("url <-> ast -> sql", async () => {
     const queryOnly = await astToUrl(ast);
     assert.deepEqual(await urlToAst(queryOnly), ast);
     assert.deepEqual(await urlToAst(`${queryOnly}#section`), ast);
-    assert.deepEqual(await urlToAst(await astToSearchParams(ast)), ast);
+    assert.deepEqual(await urlToAst(new URL(fullUrl).searchParams), ast);
 
-    const sqlFromUrl = await urlToSql(fullUrl, {
+    const sqlFromUrl = astToSql(await urlToAst(fullUrl), {
       select: "id, name_cn, score, year",
       from: FROM_PARQUET,
     });
@@ -104,7 +106,7 @@ await describe("url <-> ast -> sql", async () => {
     const rawJsonUrl = `https://bgm.example/?filter=${encodeURIComponent(JSON.stringify({ limit: 3, offset: 1 }))}`;
     assert.deepEqual(await urlToAst(rawJsonUrl, { param: "filter" }), { limit: 3, offset: 1 });
     assert.equal(
-      await urlToSql(rawJsonUrl, { param: "filter" }),
+      astToSql(await urlToAst(rawJsonUrl, { param: "filter" })),
       "SELECT *\nFROM subject\nLIMIT 3\nOFFSET 1",
     );
   });
@@ -127,7 +129,7 @@ await describe("url <-> ast -> sql", async () => {
 
     const encoded = await astToUrl(ast);
     assert.deepEqual(await urlToAst(encoded), ast);
-    assert.match(await urlToSql(encoded), /^WITH step_1 AS \(/);
+    assert.match(astToSql(await urlToAst(encoded)), /^WITH step_1 AS \(/);
   });
 
   await it("round-trips disabled flags on conditions, groups, orderBy, and steps via URL", async () => {
@@ -173,7 +175,7 @@ await describe("url <-> ast -> sql", async () => {
 
     const encoded = await astToUrl(ast);
     assert.deepEqual(await urlToAst(encoded), ast);
-    const sql = await urlToSql(encoded);
+    const sql = astToSql(await urlToAst(encoded));
     assert.match(sql, /^WITH step_1 AS \(/);
     assert.doesNotMatch(sql, /step_2/);
     assert.doesNotMatch(sql, /QUALIFY/);
@@ -185,7 +187,7 @@ await describe("url <-> ast -> sql", async () => {
     await assert.rejects(() => urlToAst("?q=z.!!!not-base64!!!"));
     await assert.rejects(() => urlToAst("?q=z.AAAA"));
     await assert.rejects(() => urlToAst(`?q=${encodeURIComponent("{invalid json")}`));
-    await assert.rejects(() => urlToSql(`?q=${encodeURIComponent(JSON.stringify({ limit: -5 }))}`));
+    await assert.rejects(() => urlToAst(`?q=${encodeURIComponent(JSON.stringify({ limit: -5 }))}`));
   });
 
   await it("supports cross-environment share codes and flexible import inputs (https, file, hash, q=, bare, JSON, legacy uncompressed)", async () => {
@@ -201,7 +203,10 @@ await describe("url <-> ast -> sql", async () => {
       limit: 20,
     };
 
-    const shareCode = await astToShareCode(ast);
+    const { shareCode, shareUrl: httpsUrl } = await astToShareOutputs(
+      ast,
+      "https://bgm.example/selector/",
+    );
     const legacyShareCode = await astToShareCode(ast, { compress: false });
     assert.match(shareCode, /^q=z\.[A-Za-z0-9_-]+$/);
     assert.match(legacyShareCode, /^q=[A-Za-z0-9_-]+$/);
@@ -209,7 +214,6 @@ await describe("url <-> ast -> sql", async () => {
     const bareValue = shareCode.slice(2);
     const legacyBareValue = legacyShareCode.slice(2);
 
-    const httpsUrl = await astToUrl(ast, "https://bgm.example/selector/");
     const fileUrl = await astToUrl(ast, "file:///Users/demo/Downloads/BGM-SeleCtor-eh.html");
     const hashUrl = `https://bgm.example/selector/#${shareCode}`;
 

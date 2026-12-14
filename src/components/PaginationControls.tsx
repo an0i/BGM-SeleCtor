@@ -1,6 +1,7 @@
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
 import { X } from "./ui/icons.ts";
+import { INPUT_CLASS } from "./ui/editorOptions.ts";
 
 interface PaginationControlsProps {
   limit: number | null;
@@ -8,9 +9,6 @@ interface PaginationControlsProps {
   onLimitChange: (limit: number | null) => void;
   onOffsetChange: (offset: number | null) => void;
 }
-
-const INPUT_CLASS =
-  "h-8 field-sizing-content min-w-24 rounded border border-line bg-surface-1 px-2.5 text-sm text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 
 const ACTION_BTN_CLASS =
   "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded text-ink-subtle hover:bg-control-hover hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
@@ -42,7 +40,7 @@ export function PaginationControls({
                 onLimitChange(Math.max(0, Math.floor(parsed)));
               }
             }}
-            className={INPUT_CLASS}
+            className={`${INPUT_CLASS} min-w-24`}
           />
         </label>
         <Button
@@ -75,7 +73,7 @@ export function PaginationControls({
                 onOffsetChange(next === 0 ? null : next);
               }
             }}
-            className={INPUT_CLASS}
+            className={`${INPUT_CLASS} min-w-24`}
           />
         </label>
         <Button

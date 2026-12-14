@@ -16,21 +16,6 @@ const SUBJECT_FILE_PATH = path.join(TMP_DIR_PATH, SUBJECT_FILENAME);
 const PARQUET_FILE_PATH = path.join("src", "subject.parquet");
 const META_FILE_PATH = path.join("src", "subject.meta.json");
 
-export const AUX_EXAMPLE = {
-  browser_download_url:
-    "https://github.com/bangumi/Archive/releases/download/archive/dump-2026-12-08.210335Z.zip",
-  content_type: "application/zip",
-  created_at: "2026-12-08T21:03:35Z",
-  digest: "sha256:14ab1b09d039aa5c5d2274c6ace8c94c4c6f51b210e76d8ae863c7a7cb5d5eb0",
-  id: 852291715,
-  label: "",
-  name: "dump-2026-12-08.210335Z.zip",
-  node_id: "RA_kwDOGogJqs4yzPCD",
-  size: 472777945,
-  updated_at: "2026-12-08T21:03:52Z",
-  url: "https://api.github.com/repos/bangumi/Archive/releases/assets/852291715",
-};
-
 const AuxSchema = z.object({
   browser_download_url: z.url(),
   content_type: z.string(),

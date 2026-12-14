@@ -3,7 +3,8 @@ import { Button } from "@base-ui/react/button";
 import { Dialog } from "@base-ui/react/dialog";
 import { Input } from "@base-ui/react/input";
 import { Check, Copy, LinkSimple, X } from "./ui/icons.ts";
-import { astToShareCode, astToUrl, shareInputToAst, type QueryAst } from "../query/index.ts";
+import { astToShareOutputs, shareInputToAst, type QueryAst } from "../query/index.ts";
+import { useCopyFeedback } from "../utils.ts";
 
 interface ShareDialogProps {
   open: boolean;
@@ -12,66 +13,31 @@ interface ShareDialogProps {
   onImport: (ast: QueryAst) => void;
 }
 
-async function copyText(text: string, container: HTMLElement | null): Promise<boolean> {
-  if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // Fallback for file:// or restricted clipboard contexts
-    }
-  }
-
-  const host = container ?? document.body;
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.setAttribute("readonly", "");
-  textarea.style.position = "fixed";
-  textarea.style.top = "-9999px";
-  textarea.style.left = "-9999px";
-  host.appendChild(textarea);
-
-  try {
-    textarea.focus();
-    textarea.select();
-    textarea.setSelectionRange(0, text.length);
-    return document.execCommand("copy");
-  } catch {
-    return false;
-  } finally {
-    host.removeChild(textarea);
-  }
-}
-
 function isHttpProtocol(): boolean {
   return window.location.protocol === "http:" || window.location.protocol === "https:";
 }
 
 export function ShareDialog({ open, onOpenChange, ast, onImport }: ShareDialogProps) {
   const isHttp = isHttpProtocol();
-  const [copiedTarget, setCopiedTarget] = useState<"url" | "code" | null>(null);
   const [previewKind, setPreviewKind] = useState<"url" | "code">(isHttp ? "url" : "code");
   const [copyError, setCopyError] = useState<string | null>(null);
   const [importInput, setImportInput] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const [shareCode, setShareCode] = useState("");
   const [shareUrl, setShareUrl] = useState("");
+  const { copiedKey: copiedTarget, copy, clear } = useCopyFeedback<"url" | "code">(1500);
 
   const popupRef = useRef<HTMLDivElement | null>(null);
   const previewInputRef = useRef<HTMLInputElement | null>(null);
-  const copyTimerRef = useRef<number | null>(null);
 
   const previewValue = isHttp && previewKind === "url" ? shareUrl : shareCode;
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    void Promise.all([
-      astToShareCode(ast, { skipValidation: true }),
-      isHttp
-        ? astToUrl(ast, window.location.href, { skipValidation: true, includeEmpty: true })
-        : Promise.resolve(""),
-    ]).then(([code, url]) => {
+    void astToShareOutputs(ast, isHttp ? window.location.href : undefined, {
+      skipValidation: true,
+    }).then(({ shareCode: code, shareUrl: url }) => {
       if (cancelled) return;
       setShareCode(code);
       setShareUrl(url);
@@ -81,25 +47,9 @@ export function ShareDialog({ open, onOpenChange, ast, onImport }: ShareDialogPr
     };
   }, [open, ast, isHttp]);
 
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-    };
-  }, []);
-
-  const clearCopyTimer = () => {
-    if (copyTimerRef.current !== null) {
-      window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = null;
-    }
-  };
-
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
-      clearCopyTimer();
-      setCopiedTarget(null);
+      clear();
       setCopyError(null);
       setImportError(null);
       setPreviewKind(isHttp ? "url" : "code");
@@ -112,17 +62,10 @@ export function ShareDialog({ open, onOpenChange, ast, onImport }: ShareDialogPr
     if (!text) return;
 
     setPreviewKind(target);
-    clearCopyTimer();
-    const ok = await copyText(text, popupRef.current);
+    const ok = await copy(target, text, popupRef.current);
     if (ok) {
       setCopyError(null);
-      setCopiedTarget(target);
-      copyTimerRef.current = window.setTimeout(() => {
-        setCopiedTarget(null);
-        copyTimerRef.current = null;
-      }, 1500);
     } else {
-      setCopiedTarget(null);
       setCopyError("自动复制失败，请选中上方内容手动复制");
       window.requestAnimationFrame(() => {
         previewInputRef.current?.focus();

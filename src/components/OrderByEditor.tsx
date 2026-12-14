@@ -1,30 +1,21 @@
 import { Button } from "@base-ui/react/button";
-import { ArrowDown, ArrowUp, Eye, EyeSlash, Trash } from "./ui/icons.ts";
+import { ArrowDown, ArrowUp } from "./ui/icons.ts";
 import { BaseSelect } from "./ui/BaseSelect.tsx";
+import { SCALAR_FIELD_OPTIONS } from "./ui/editorOptions.ts";
+import { RemoveIconButton, ToggleDisableButton } from "./ui/EditorPrimitives.tsx";
 import { SegmentedControl } from "./ui/SegmentedControl.tsx";
 import {
   NULLABLE_FIELDS,
   createDefaultOrderByItem,
   type EditorOrderByItem,
 } from "../editorState.ts";
-import {
-  FIELDS,
-  SCALAR_FIELD_NAMES,
-  type NullsOrder,
-  type ScalarFieldName,
-  type SortDirection,
-} from "../query/index.ts";
+import type { NullsOrder, ScalarFieldName, SortDirection } from "../query/index.ts";
 
 interface OrderByEditorProps {
   items: ReadonlyArray<EditorOrderByItem>;
   onChange: (nextItems: EditorOrderByItem[]) => void;
   addLabel?: string;
 }
-
-const SORTABLE_FIELD_OPTIONS = SCALAR_FIELD_NAMES.map((key) => ({
-  value: key,
-  label: FIELDS[key].label,
-}));
 
 const DIRECTION_OPTIONS: ReadonlyArray<{ value: SortDirection; label: string }> = [
   { value: "desc", label: "降序" },
@@ -76,7 +67,7 @@ export function OrderByEditor({ items, onChange, addLabel = "排序字段" }: Or
                     ariaLabel="排序字段"
                     variant="muted"
                     value={item.field}
-                    options={SORTABLE_FIELD_OPTIONS}
+                    options={SCALAR_FIELD_OPTIONS}
                     onValueChange={(field) =>
                       handleUpdate(index, {
                         field,
@@ -117,28 +108,12 @@ export function OrderByEditor({ items, onChange, addLabel = "排序字段" }: Or
                 >
                   <ArrowDown size={15} />
                 </Button>
-                <Button
-                  type="button"
-                  onClick={() => handleUpdate(index, { disabled: isDisabled ? undefined : true })}
-                  aria-pressed={isDisabled}
-                  aria-label={isDisabled ? "恢复启用排序" : "临时禁用排序"}
-                  title={isDisabled ? "已禁用，点击启用" : "临时禁用"}
-                  className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${
-                    isDisabled
-                      ? "bg-surface-2 text-ink-muted hover:bg-surface-3 hover:text-ink"
-                      : "text-ink-subtle hover:bg-control-hover hover:text-ink"
-                  }`}
-                >
-                  {isDisabled ? <EyeSlash size={15} /> : <Eye size={15} />}
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => handleRemove(index)}
-                  aria-label="删除排序"
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded text-ink-subtle hover:bg-danger/10 hover:text-danger"
-                >
-                  <Trash size={15} />
-                </Button>
+                <ToggleDisableButton
+                  disabled={isDisabled}
+                  ariaLabel={isDisabled ? "恢复启用排序" : "临时禁用排序"}
+                  onToggle={() => handleUpdate(index, { disabled: isDisabled ? undefined : true })}
+                />
+                <RemoveIconButton onClick={() => handleRemove(index)} ariaLabel="删除排序" />
               </div>
             );
           })}
@@ -150,7 +125,7 @@ export function OrderByEditor({ items, onChange, addLabel = "排序字段" }: Or
           ariaLabel={`添加${addLabel}`}
           value=""
           placeholder={`+ ${addLabel}`}
-          options={SORTABLE_FIELD_OPTIONS}
+          options={SCALAR_FIELD_OPTIONS}
           onValueChange={handleAdd}
           className="text-ink-muted"
         />

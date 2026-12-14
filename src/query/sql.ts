@@ -1,9 +1,9 @@
 import { FIELDS, type FieldName, type FieldType, type Operator } from "./fields.ts";
 import { SUB_TYPE_BY_VALUE, SUB_TYPE_SQL_EXPR, type SubjectSubTypeEntry } from "./platforms.ts";
 import {
-  QueryAstSchema,
   getWindowResultType,
   isConditionGroup,
+  parseQueryAst,
   type ConditionGroup,
   type ConditionValue,
   type OrderByItem,
@@ -15,18 +15,22 @@ import {
   type WindowExpr,
 } from "./schema.ts";
 
-export interface CompileOptions {
+interface CompileOptions {
   from?: string;
   select?: string;
   skipValidation?: boolean;
 }
 
-function escapeString(value: string): string {
+function escapeSqlString(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
 }
 
-function escapeLike(value: string): string {
+function escapeLikePattern(value: string): string {
   return value.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_");
+}
+
+export function formatLikeLiteral(value: string, prefix = "%", suffix = "%"): string {
+  return escapeSqlString(`${prefix}${escapeLikePattern(value)}${suffix}`);
 }
 
 function formatLiteral(type: FieldType, value: ScalarValue): string {
@@ -36,11 +40,11 @@ function formatLiteral(type: FieldType, value: ScalarValue): string {
     case "boolean":
       return value ? "TRUE" : "FALSE";
     case "date":
-      return `DATE ${escapeString(String(value))}`;
+      return `DATE ${escapeSqlString(String(value))}`;
     case "string":
     case "string_list":
     case "tag_list":
-      return escapeString(String(value));
+      return escapeSqlString(String(value));
   }
 }
 
@@ -107,18 +111,13 @@ function compileOperator(
     }
     case "contains":
     case "not_contains": {
-      const pattern = escapeString(`%${escapeLike(String(value))}%`);
       const keyword = op === "contains" ? "ILIKE" : "NOT ILIKE";
-      return `${lhs} ${keyword} ${pattern} ESCAPE '\\'`;
+      return `${lhs} ${keyword} ${formatLikeLiteral(String(value))} ESCAPE '\\'`;
     }
-    case "starts_with": {
-      const pattern = escapeString(`${escapeLike(String(value))}%`);
-      return `${lhs} ILIKE ${pattern} ESCAPE '\\'`;
-    }
-    case "ends_with": {
-      const pattern = escapeString(`%${escapeLike(String(value))}`);
-      return `${lhs} ILIKE ${pattern} ESCAPE '\\'`;
-    }
+    case "starts_with":
+      return `${lhs} ILIKE ${formatLikeLiteral(String(value), "", "%")} ESCAPE '\\'`;
+    case "ends_with":
+      return `${lhs} ILIKE ${formatLikeLiteral(String(value), "%", "")} ESCAPE '\\'`;
     case "has":
     case "not_has":
     case "has_any":
@@ -126,16 +125,16 @@ function compileOperator(
       if (type === "tag_list") {
         const safeTags = `COALESCE(${lhs}, [])`;
         if (op === "has") {
-          return `len(list_filter(${safeTags}, lambda t: t.name = ${escapeString(String(value))})) > 0`;
+          return `len(list_filter(${safeTags}, lambda t: t.name = ${escapeSqlString(String(value))})) > 0`;
         }
         if (op === "not_has") {
-          return `len(list_filter(${safeTags}, lambda t: t.name = ${escapeString(String(value))})) = 0`;
+          return `len(list_filter(${safeTags}, lambda t: t.name = ${escapeSqlString(String(value))})) = 0`;
         }
         const uniqueValues = [...new Set(value as string[])];
         if (uniqueValues.length === 1) {
-          return `len(list_filter(${safeTags}, lambda t: t.name = ${escapeString(uniqueValues[0])})) > 0`;
+          return `len(list_filter(${safeTags}, lambda t: t.name = ${escapeSqlString(uniqueValues[0])})) > 0`;
         }
-        const inList = uniqueValues.map(escapeString).join(", ");
+        const inList = uniqueValues.map(escapeSqlString).join(", ");
         if (op === "has_any") {
           return `len(list_filter(${safeTags}, lambda t: t.name IN (${inList}))) > 0`;
         }
@@ -143,12 +142,12 @@ function compileOperator(
       }
       const listExpr = `COALESCE(${lhs}, [])`;
       if (op === "has") {
-        return `list_contains(${listExpr}, ${escapeString(String(value))})`;
+        return `list_contains(${listExpr}, ${escapeSqlString(String(value))})`;
       }
       if (op === "not_has") {
-        return `NOT list_contains(${listExpr}, ${escapeString(String(value))})`;
+        return `NOT list_contains(${listExpr}, ${escapeSqlString(String(value))})`;
       }
-      const list = (value as string[]).map(escapeString).join(", ");
+      const list = (value as string[]).map(escapeSqlString).join(", ");
       const fn = op === "has_any" ? "list_has_any" : "list_has_all";
       return `${fn}(${listExpr}, [${list}])`;
     }
@@ -316,7 +315,7 @@ function compileStepSql(step: QueryStep, select: string, from: string, indent = 
 }
 
 export function astToSql(ast: QueryAst, options: CompileOptions = {}): string {
-  const parsed = options.skipValidation ? ast : QueryAstSchema.parse(ast);
+  const parsed = options.skipValidation ? ast : parseQueryAst(ast);
   const select = options.select ?? "*";
   const from = options.from ?? "subject";
 
@@ -350,9 +349,4 @@ export function astToSql(ast: QueryAst, options: CompileOptions = {}): string {
   const finalStep = activeSteps[activeSteps.length - 1].step;
   const finalSql = compileStepSql(finalStep, select, prevSource);
   return `WITH ${cteBlocks.join(",\n")}\n${finalSql}`;
-}
-
-export function jsonToSql(input: unknown, options?: CompileOptions): string {
-  const raw: unknown = typeof input === "string" ? JSON.parse(input) : input;
-  return astToSql(raw as QueryAst, options);
 }

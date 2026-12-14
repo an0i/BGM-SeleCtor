@@ -10,7 +10,11 @@ import {
   type FieldName,
   type FieldType,
 } from "../src/query/fields.ts";
-import { SUBJECT_SUB_TYPE_GROUPS, SUB_TYPE_SQL_EXPR } from "../src/query/platforms.ts";
+import {
+  SUBJECT_SUB_TYPE_GROUPS,
+  SUBJECT_TYPE_LABEL_MAP,
+  SUB_TYPE_SQL_EXPR,
+} from "../src/query/platforms.ts";
 import {
   AGG_WINDOW_FNS,
   LOGIC_VALUES,
@@ -26,17 +30,17 @@ const DEFAULT_OUTPUT_PATH = path.join("src", "subject.prompt.md");
 const DEFAULT_SAMPLE_SIZE = 5;
 const TOP_TAG_LIMIT = 30;
 
-export interface DbColumnSchema {
+interface DbColumnSchema {
   column_name: string;
   column_type: string;
 }
 
-export interface DbValueCount {
+interface DbValueCount {
   value: string;
   count: number;
 }
 
-export interface DbNumericColumnStats {
+interface DbNumericColumnStats {
   kind: "number";
   column: string;
   nullCount: number;
@@ -53,7 +57,7 @@ export interface DbNumericColumnStats {
   isFloat?: boolean;
 }
 
-export interface DbDateColumnStats {
+interface DbDateColumnStats {
   kind: "date";
   column: string;
   nullCount: number;
@@ -67,7 +71,7 @@ export interface DbDateColumnStats {
   max: string | null;
 }
 
-export interface DbBooleanColumnStats {
+interface DbBooleanColumnStats {
   kind: "boolean";
   column: string;
   nullCount: number;
@@ -76,7 +80,7 @@ export interface DbBooleanColumnStats {
   falseCount: number;
 }
 
-export interface DbStringColumnStats {
+interface DbStringColumnStats {
   kind: "string";
   column: string;
   nullCount: number;
@@ -87,7 +91,7 @@ export interface DbStringColumnStats {
   maxLen: number | null;
 }
 
-export interface DbEnumColumnStats {
+interface DbEnumColumnStats {
   kind: "enum";
   column: string;
   nullCount: number;
@@ -96,7 +100,7 @@ export interface DbEnumColumnStats {
   values: ReadonlyArray<DbValueCount>;
 }
 
-export interface DbListColumnStats {
+interface DbListColumnStats {
   kind: "list";
   column: string;
   emptyCount: number;
@@ -109,7 +113,7 @@ export interface DbListColumnStats {
   topValues: ReadonlyArray<DbValueCount>;
 }
 
-export type DbColumnStats =
+type DbColumnStats =
   | DbNumericColumnStats
   | DbDateColumnStats
   | DbBooleanColumnStats
@@ -117,7 +121,7 @@ export type DbColumnStats =
   | DbEnumColumnStats
   | DbListColumnStats;
 
-export interface DbPromptContext {
+interface DbPromptContext {
   tableName?: string;
   archiveCreatedAt?: string;
   rowCount: number;
@@ -125,14 +129,6 @@ export interface DbPromptContext {
   columnStats: ReadonlyArray<DbColumnStats>;
   sampleRows: ReadonlyArray<Record<string, unknown>>;
 }
-
-const SUBJECT_TYPE_LABELS: Readonly<Record<number, string>> = {
-  1: "书籍",
-  2: "动画",
-  3: "音乐",
-  4: "游戏",
-  6: "三次元",
-};
 
 const FIELD_NOTES: Partial<Record<FieldName, string>> = {
   id: "Bangumi 条目 ID",
@@ -896,7 +892,7 @@ export async function collectPromptContext(
       columnStats.push(
         await queryEnumStats(conn, name, quoteIdent(name), rowCount, (raw) => {
           const code = Number(raw);
-          const label = SUBJECT_TYPE_LABELS[code];
+          const label = SUBJECT_TYPE_LABEL_MAP.get(code);
           return label ? `${raw}(${label})` : raw;
         }),
       );

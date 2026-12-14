@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@base-ui/react/button";
 import { Checkbox } from "@base-ui/react/checkbox";
 import { Input } from "@base-ui/react/input";
@@ -12,11 +12,11 @@ import {
   Trophy,
   Users,
 } from "./ui/icons.ts";
+import { CopyableTag } from "./ui/CopyableTag.tsx";
 import { SubjectCover } from "./SubjectCover.tsx";
 import { SubjectDetailDialog } from "./SubjectDetailDialog.tsx";
 import type { SubjectRow } from "../db.ts";
-import { SUBJECT_TYPE_LABEL_MAP } from "../editorState.ts";
-import { getSubjectSubTypeLabel } from "../query/index.ts";
+import { formatCount, getSubjectDisplayMeta, useCopyFeedback } from "../utils.ts";
 
 export interface StatSummary {
   min: number;
@@ -58,12 +58,6 @@ const TYPE_BADGE_CLASS: Record<number, string> = {
   4: "bg-emerald-100/80 text-emerald-700",
   6: "bg-orange-100/80 text-orange-800",
 };
-
-function formatCount(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return String(n);
-}
 
 interface StatCardConfig {
   key: keyof Omit<SubjectStats, "total">;
@@ -118,23 +112,9 @@ export function SubjectList({
   loading,
   error,
 }: SubjectListProps) {
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [pageDraft, setPageDraft] = useState<string | null>(null);
   const [selectedRow, setSelectedRow] = useState<SubjectRow | null>(null);
-  const copyTimerRef = useRef<number | null>(null);
-
-  const handleCopyTag = async (key: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey(key);
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-      copyTimerRef.current = window.setTimeout(() => setCopiedKey(null), 1000);
-    } catch {
-      setCopiedKey(null);
-    }
-  };
+  const { copiedKey, copy } = useCopyFeedback(1000);
 
   const totalPages = stats !== null ? Math.max(1, Math.ceil(stats.total / pageSize)) : null;
   const showPager = page > 1 || hasNext;
@@ -296,11 +276,7 @@ export function SubjectList({
           }`}
         >
           {rows.map((row) => {
-            const title = row.name_cn || row.name || `#${row.id}`;
-            const subtitle = row.name_cn && row.name && row.name_cn !== row.name ? row.name : null;
-            const typeLabel =
-              getSubjectSubTypeLabel(row.type, row.platform) ??
-              SUBJECT_TYPE_LABEL_MAP.get(row.type);
+            const { title, subtitle, typeLabel } = getSubjectDisplayMeta(row);
             const metaTags = row.meta_tags.slice(0, 5);
             const userTags = row.tags.slice(0, 5);
 
@@ -342,48 +318,30 @@ export function SubjectList({
                       )}
                       {metaTags.map((tag) => {
                         const key = `${row.id}:m:${tag}`;
-                        const isCopied = copiedKey === key;
                         return (
-                          <button
+                          <CopyableTag
                             key={key}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleCopyTag(key, tag);
-                            }}
+                            variant="meta"
+                            copied={copiedKey === key}
+                            onCopy={() => void copy(key, tag)}
                             title={`公共标签 · ${tag}（点击复制）`}
-                            className="relative cursor-pointer rounded bg-blue-100/80 px-1.5 py-1 text-xs leading-none text-focus hover:bg-blue-200/70 focus-visible:outline-2 focus-visible:outline-focus"
                           >
-                            <span className={isCopied ? "invisible" : ""}>{tag}</span>
-                            {isCopied && (
-                              <span className="absolute inset-0 flex items-center justify-center">
-                                <Check size={12} />
-                              </span>
-                            )}
-                          </button>
+                            {tag}
+                          </CopyableTag>
                         );
                       })}
                       {userTags.map((tag) => {
                         const key = `${row.id}:t:${tag.name}`;
-                        const isCopied = copiedKey === key;
                         return (
-                          <button
+                          <CopyableTag
                             key={key}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleCopyTag(key, tag.name);
-                            }}
+                            variant="user"
+                            copied={copiedKey === key}
+                            onCopy={() => void copy(key, tag.name)}
                             title={`${tag.name} (${tag.count.toLocaleString()})（点击复制）`}
-                            className="relative cursor-pointer rounded bg-surface-2 px-1.5 py-1 text-xs leading-none text-ink-muted hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-focus"
                           >
-                            <span className={isCopied ? "invisible" : ""}>{tag.name}</span>
-                            {isCopied && (
-                              <span className="absolute inset-0 flex items-center justify-center">
-                                <Check size={12} />
-                              </span>
-                            )}
-                          </button>
+                            {tag.name}
+                          </CopyableTag>
                         );
                       })}
                     </div>

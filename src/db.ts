@@ -1,7 +1,7 @@
 import type * as duckdb from "@duckdb/duckdb-wasm";
 import { astToSql, type QueryAst, type QueryStep } from "./query/index.ts";
 
-export interface SubjectTag {
+interface SubjectTag {
   name: string;
   count: number;
 }
@@ -60,7 +60,7 @@ export interface SubjectStatsRow {
   max_favorite_total: number | null;
 }
 
-export interface QueryResult<T> {
+interface QueryResult<T> {
   sql: string;
   rows: T[];
   elapsedMs: number;
@@ -95,18 +95,12 @@ export function getDbConnection(): Promise<duckdb.AsyncDuckDBConnection> {
 }
 
 function normalizeValue(value: unknown, key?: string): unknown {
-  if (value === null || value === undefined) {
-    return null;
-  }
-  if (typeof value === "string" || typeof value === "boolean") {
-    return value;
-  }
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string" || typeof value === "boolean") return value;
   if (typeof value === "number") {
     return key === "date" ? new Date(value).toISOString().slice(0, 10) : value;
   }
-  if (typeof value === "bigint") {
-    return Number(value);
-  }
+  if (typeof value === "bigint") return Number(value);
   if (value instanceof Date) {
     return key === "date" ? value.toISOString().slice(0, 10) : value.toISOString();
   }
@@ -117,9 +111,7 @@ function normalizeValue(value: unknown, key?: string): unknown {
     const record = value as { toArray?: () => unknown[]; toJSON?: () => unknown };
     if (typeof record.toJSON === "function") {
       const json = record.toJSON();
-      if (json !== value) {
-        return normalizeValue(json, key);
-      }
+      if (json !== value) return normalizeValue(json, key);
     }
     if (typeof record.toArray === "function") {
       return Array.from(record.toArray(), (item) => normalizeValue(item));
@@ -133,26 +125,16 @@ function normalizeValue(value: unknown, key?: string): unknown {
   return value;
 }
 
-function tableToRows<T>(table: {
-  toArray: () => Array<{ toJSON: () => Record<string, unknown> }>;
-}): T[] {
-  return table.toArray().map((row) => normalizeValue(row.toJSON()) as T);
-}
-
 export async function runSql<T = Record<string, unknown>>(sql: string): Promise<QueryResult<T>> {
   const conn = await getDbConnection();
   const start = performance.now();
   const table = await conn.query(sql);
-  const rows = tableToRows<T>(table);
+  const rows = table.toArray().map((row) => normalizeValue(row.toJSON()) as T);
   return {
     sql,
     rows,
     elapsedMs: performance.now() - start,
   };
-}
-
-export function querySubjects(ast: QueryAst): Promise<QueryResult<SubjectRow>> {
-  return runSql<SubjectRow>(astToSql(ast));
 }
 
 function stripRedundantFinalOrderBy(step: QueryStep): QueryStep {
@@ -166,13 +148,19 @@ function stripRedundantFinalOrderBy(step: QueryStep): QueryStep {
 export function buildStatsSql(ast: QueryAst, skipValidation = false): string {
   let statsAst: QueryAst;
   if (ast.steps && ast.steps.length > 0) {
-    const activeSteps = ast.steps.filter((step) => !step.disabled);
+    let lastActiveIdx = -1;
+    for (let i = ast.steps.length - 1; i >= 0; i -= 1) {
+      if (!ast.steps[i].disabled) {
+        lastActiveIdx = i;
+        break;
+      }
+    }
     statsAst =
-      activeSteps.length === 0
+      lastActiveIdx === -1
         ? {}
         : {
-            steps: activeSteps.map((step, idx) =>
-              idx === activeSteps.length - 1 ? stripRedundantFinalOrderBy(step) : step,
+            steps: ast.steps.map((step, idx) =>
+              idx === lastActiveIdx ? stripRedundantFinalOrderBy(step) : step,
             ),
           };
   } else {
@@ -204,28 +192,4 @@ export function buildStatsSql(ast: QueryAst, skipValidation = false): string {
 FROM (
 ${innerSql}
 )`;
-}
-
-export async function countSubjects(
-  ast: Pick<QueryAst, "where" | "qualify" | "steps">,
-): Promise<number> {
-  let countAst: QueryAst;
-  if (ast.steps && ast.steps.length > 0) {
-    const activeSteps = ast.steps.filter((step) => !step.disabled);
-    countAst =
-      activeSteps.length === 0
-        ? {}
-        : {
-            steps: activeSteps.map((step, idx) =>
-              idx === activeSteps.length - 1 ? { where: step.where, qualify: step.qualify } : step,
-            ),
-          };
-  } else {
-    countAst = { where: ast.where, qualify: ast.qualify };
-  }
-  const innerSql = astToSql(countAst, { select: "1" });
-  const { rows } = await runSql<{ total: number }>(
-    `SELECT count(*)::INTEGER AS total FROM (${innerSql})`,
-  );
-  return rows[0]?.total ?? 0;
 }

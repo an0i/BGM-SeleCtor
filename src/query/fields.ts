@@ -1,6 +1,6 @@
 export type FieldType = "number" | "string" | "boolean" | "date" | "string_list" | "tag_list";
 
-export interface FieldDef {
+interface FieldDef {
   readonly type: FieldType;
   readonly label: string;
 }
@@ -46,10 +46,6 @@ export type ScalarFieldName = {
   [K in FieldName]: (typeof FIELDS)[K]["type"] extends "string_list" | "tag_list" ? never : K;
 }[FieldName];
 
-export type NumericFieldName = {
-  [K in FieldName]: (typeof FIELDS)[K]["type"] extends "number" ? K : never;
-}[FieldName];
-
 export const FIELD_NAMES = Object.keys(FIELDS) as [FieldName, ...FieldName[]];
 
 export const SCALAR_FIELD_NAMES = FIELD_NAMES.filter(
@@ -77,6 +73,4 @@ export const OPERATORS_BY_TYPE = {
   tag_list: ["has", "not_has", "has_any", "has_all", "is_empty", "is_not_empty"],
 } as const satisfies Record<FieldType, readonly string[]>;
 
-export type OperatorForType<T extends FieldType> = (typeof OPERATORS_BY_TYPE)[T][number];
-export type Operator = OperatorForType<FieldType>;
-export type NumericOperator = OperatorForType<"number">;
+export type Operator = (typeof OPERATORS_BY_TYPE)[FieldType][number];

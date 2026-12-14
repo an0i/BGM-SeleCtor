@@ -9,7 +9,8 @@ import { SubjectList, type StatSummary, type SubjectStats } from "./components/S
 import { buildStatsSql, runSql, type SubjectRow, type SubjectStatsRow } from "./db.ts";
 import { astToEditorState, editorStateToAst, type EditorQueryState } from "./editorState.ts";
 import { loadInitialState, type InitialAppState } from "./initialState.ts";
-import { astToSql, astToUrl, type QueryAst } from "./query/index.ts";
+import { astJsonToUrl, astToSql } from "./query/index.ts";
+import { setBoundedMapEntry } from "./utils.ts";
 
 const PAGE_SIZE = 50;
 const FILTER_QUERY_DEBOUNCE_MS = 120;
@@ -25,16 +26,6 @@ const EMPTY_STATS: SubjectStats = {
 };
 
 const statsCache = new Map<string, SubjectStats>();
-
-function setCachedStats(sql: string, stats: SubjectStats): void {
-  if (statsCache.size >= MAX_STATS_CACHE_SIZE) {
-    const oldestKey = statsCache.keys().next().value;
-    if (oldestKey !== undefined) {
-      statsCache.delete(oldestKey);
-    }
-  }
-  statsCache.set(sql, stats);
-}
 
 function toStatSummary(
   min: number | null,
@@ -88,9 +79,8 @@ export default function App({ initial }: AppProps) {
     error: string | null;
   }>({ requestKey: null, rows: [], hasNext: false, stats: null, elapsedMs: 0, error: null });
 
-  const { ast: rawAst, warnings } = useMemo(() => editorStateToAst(editorState), [editorState]);
-  const astJson = JSON.stringify(rawAst);
-  const ast = useMemo(() => JSON.parse(astJson) as QueryAst, [astJson]);
+  const { ast, warnings } = useMemo(() => editorStateToAst(editorState), [editorState]);
+  const astJson = JSON.stringify(ast);
   const sql = useMemo(() => astToSql(ast, { skipValidation: true }), [ast]);
   const statsSql = useMemo(
     () => (statsEnabled ? buildStatsSql(ast, true) : null),
@@ -136,7 +126,7 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
               stats = cachedStats;
             } else if (statsRes) {
               stats = toSubjectStats(statsRes.rows[0]);
-              setCachedStats(sql, stats);
+              setBoundedMapEntry(statsCache, sql, stats, MAX_STATS_CACHE_SIZE);
               elapsedMs += statsRes.elapsedMs;
             }
           }
@@ -177,7 +167,7 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
   useEffect(() => {
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      void astToUrl(ast, window.location.href, { skipValidation: true }).then((nextUrl) => {
+      void astJsonToUrl(astJson, window.location.href).then((nextUrl) => {
         if (cancelled || nextUrl === window.location.href) return;
         try {
           window.history.replaceState(null, "", nextUrl);
@@ -190,7 +180,7 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [ast]);
+  }, [astJson]);
 
   useEffect(() => {
     let reqId = 0;
@@ -258,7 +248,7 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
         open={shareDialogOpen}
         onOpenChange={setShareDialogOpen}
         ast={ast}
-        onImport={(importedAst) => handleStateChange(astToEditorState(importedAst))}
+        onImport={(importedAst) => handleStateChange(astToEditorState(importedAst, true))}
       />
 
       <Dialog.Root open={tokenDialogOpen} onOpenChange={setTokenDialogOpen}>

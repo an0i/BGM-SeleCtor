@@ -1,21 +1,24 @@
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
-import { Eye, EyeSlash, Trash, X } from "./ui/icons.ts";
+import { X } from "./ui/icons.ts";
 import { BaseSelect } from "./ui/BaseSelect.tsx";
 import { ChipInput } from "./ui/ChipInput.tsx";
+import { BOOLEAN_OPTIONS, INPUT_CLASS, SCALAR_FIELD_OPTIONS } from "./ui/editorOptions.ts";
+import { RemoveIconButton, ToggleDisableButton } from "./ui/EditorPrimitives.tsx";
 import { SegmentedControl } from "./ui/SegmentedControl.tsx";
 import { OrderByEditor } from "./OrderByEditor.tsx";
 import {
-  ARRAY_OPS,
-  NULLARY_OPS,
   WINDOW_FN_MAP,
   WINDOW_FN_OPTIONS,
+  applyOperatorTransition,
   getDefaultValueForType,
   getOperatorsForWindowType,
   type EditorQualifyCondition,
 } from "../editorState.ts";
 import {
+  ARRAY_OPS,
   FIELDS,
+  NULLARY_OPS,
   SCALAR_FIELD_NAMES,
   getWindowResultType,
   type Operator,
@@ -34,11 +37,6 @@ const WINDOW_FUNC_SELECT_OPTIONS = WINDOW_FN_OPTIONS.map((opt) => ({
   label: opt.label,
 }));
 
-const PARTITION_FIELD_OPTIONS = SCALAR_FIELD_NAMES.map((key) => ({
-  value: key,
-  label: FIELDS[key].label,
-}));
-
 const NUMERIC_SCALAR_FIELD_OPTIONS = SCALAR_FIELD_NAMES.filter(
   (key) => FIELDS[key].type === "number",
 ).map((key) => ({
@@ -46,38 +44,22 @@ const NUMERIC_SCALAR_FIELD_OPTIONS = SCALAR_FIELD_NAMES.filter(
   label: FIELDS[key].label,
 }));
 
-const ALL_SCALAR_FIELD_OPTIONS = SCALAR_FIELD_NAMES.map((key) => ({
-  value: key,
-  label: FIELDS[key].label,
-}));
-
 const COUNT_TARGET_OPTIONS: ReadonlyArray<{ value: ScalarFieldName | "*"; label: string }> = [
   { value: "*", label: "全部行" },
-  ...ALL_SCALAR_FIELD_OPTIONS,
+  ...SCALAR_FIELD_OPTIONS,
 ];
-
-const BOOLEAN_OPTIONS = [
-  { value: "true", label: "是" },
-  { value: "false", label: "否" },
-];
-
-const INPUT_CLASS =
-  "h-8 field-sizing-content rounded border border-line bg-surface-1 px-2.5 text-sm text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 
 export function QualifyConditionRow({ condition, onChange, onRemove }: QualifyConditionRowProps) {
   const fnMeta = WINDOW_FN_MAP[condition.fn];
   const resultType = getWindowResultType({ fn: condition.fn, field: condition.field });
   const operatorOptions = getOperatorsForWindowType(resultType);
-  const availablePartitionOptions = PARTITION_FIELD_OPTIONS.filter(
+  const availablePartitionOptions = SCALAR_FIELD_OPTIONS.filter(
     (opt) => !condition.partitionBy.includes(opt.value),
   );
 
   const handleAddPartition = (field: ScalarFieldName | "") => {
     if (!field || condition.partitionBy.includes(field)) return;
-    onChange({
-      ...condition,
-      partitionBy: [...condition.partitionBy, field],
-    });
+    onChange({ ...condition, partitionBy: [...condition.partitionBy, field] });
   };
 
   const handleRemovePartition = (field: ScalarFieldName) => {
@@ -90,38 +72,35 @@ export function QualifyConditionRow({ condition, onChange, onRemove }: QualifyCo
   const syncAfterWindowChange = (nextFn: WindowFn, nextField: ScalarFieldName | undefined) => {
     const nextResultType = getWindowResultType({ fn: nextFn, field: nextField });
     const nextOps = getOperatorsForWindowType(nextResultType);
-    const opStillValid = nextOps.some((opt) => opt.value === condition.op);
+    const nextOp = nextOps.some((opt) => opt.value === condition.op)
+      ? condition.op
+      : nextOps[0].value;
     const typeChanged = nextResultType !== resultType;
-    onChange({
-      ...condition,
-      fn: nextFn,
-      field: nextField,
-      op: opStillValid ? condition.op : nextOps[0].value,
-      value: typeChanged ? getDefaultValueForType(nextResultType) : condition.value,
-      valueEnd: typeChanged ? undefined : condition.valueEnd,
-    });
+    const base = typeChanged
+      ? {
+          ...condition,
+          fn: nextFn,
+          field: nextField,
+          value: getDefaultValueForType(nextResultType),
+          valueEnd: undefined,
+          values: undefined,
+        }
+      : { ...condition, fn: nextFn, field: nextField };
+    onChange(applyOperatorTransition(base, nextOp));
   };
 
   const handleFnChange = (nextFn: WindowFn) => {
     const nextMeta = WINDOW_FN_MAP[nextFn];
     let nextField: ScalarFieldName | undefined;
     if (nextMeta.needsField) {
-      if (condition.field && (!nextMeta.numericOnly || FIELDS[condition.field].type === "number")) {
-        nextField = condition.field;
-      } else {
-        nextField = "score";
-      }
+      nextField =
+        condition.field && (!nextMeta.numericOnly || FIELDS[condition.field].type === "number")
+          ? condition.field
+          : "score";
     } else if (nextMeta.optionalField) {
       nextField = condition.field;
-    } else {
-      nextField = undefined;
     }
     syncAfterWindowChange(nextFn, nextField);
-  };
-
-  const handleTargetFieldChange = (selected: ScalarFieldName | "*") => {
-    const nextField = selected === "*" ? undefined : selected;
-    syncAfterWindowChange(condition.fn, nextField);
   };
 
   const isNullary = NULLARY_OPS.has(condition.op);
@@ -132,12 +111,13 @@ export function QualifyConditionRow({ condition, onChange, onRemove }: QualifyCo
       : resultType === "number" && !isChipListInput
         ? "number"
         : "text";
+  const sizedInputClass = inputType === "number" ? `${INPUT_CLASS} min-w-24` : INPUT_CLASS;
 
   const targetFieldOptions = fnMeta.optionalField
     ? COUNT_TARGET_OPTIONS
     : fnMeta.numericOnly
       ? NUMERIC_SCALAR_FIELD_OPTIONS
-      : ALL_SCALAR_FIELD_OPTIONS;
+      : SCALAR_FIELD_OPTIONS;
   const isDisabled = Boolean(condition.disabled);
 
   return (
@@ -201,7 +181,9 @@ export function QualifyConditionRow({ condition, onChange, onRemove }: QualifyCo
               variant="muted"
               value={condition.field ?? (fnMeta.needsField ? "score" : "*")}
               options={targetFieldOptions}
-              onValueChange={handleTargetFieldChange}
+              onValueChange={(selected) =>
+                syncAfterWindowChange(condition.fn, selected === "*" ? undefined : selected)
+              }
             />
           )}
 
@@ -210,13 +192,7 @@ export function QualifyConditionRow({ condition, onChange, onRemove }: QualifyCo
             variant="muted"
             value={condition.op}
             options={operatorOptions}
-            onValueChange={(op) =>
-              onChange({
-                ...condition,
-                op,
-                valueEnd: op === "between" ? (condition.valueEnd ?? condition.value) : undefined,
-              })
-            }
+            onValueChange={(op) => onChange(applyOperatorTransition(condition, op))}
           />
 
           {!isNullary && resultType === "boolean" && (
@@ -236,7 +212,7 @@ export function QualifyConditionRow({ condition, onChange, onRemove }: QualifyCo
                 step={inputType === "number" ? "any" : undefined}
                 value={condition.value}
                 onValueChange={(value) => onChange({ ...condition, value })}
-                className={inputType === "number" ? `${INPUT_CLASS} min-w-24` : INPUT_CLASS}
+                className={sizedInputClass}
               />
               <span className="text-sm text-ink-subtle">~</span>
               <Input
@@ -245,7 +221,7 @@ export function QualifyConditionRow({ condition, onChange, onRemove }: QualifyCo
                 step={inputType === "number" ? "any" : undefined}
                 value={condition.valueEnd ?? ""}
                 onValueChange={(valueEnd) => onChange({ ...condition, valueEnd })}
-                className={inputType === "number" ? `${INPUT_CLASS} min-w-24` : INPUT_CLASS}
+                className={sizedInputClass}
               />
             </>
           )}
@@ -255,8 +231,8 @@ export function QualifyConditionRow({ condition, onChange, onRemove }: QualifyCo
               ariaLabel="QUALIFY 多值输入"
               inputType={resultType === "number" ? "number" : "text"}
               placeholder={resultType === "number" ? "输入数字后按回车" : "输入后按回车"}
-              value={condition.value}
-              onValueChange={(value) => onChange({ ...condition, value })}
+              values={condition.values ?? []}
+              onValuesChange={(values) => onChange({ ...condition, values })}
             />
           )}
 
@@ -271,34 +247,17 @@ export function QualifyConditionRow({ condition, onChange, onRemove }: QualifyCo
                 placeholder="输入值"
                 value={condition.value}
                 onValueChange={(value) => onChange({ ...condition, value })}
-                className={inputType === "number" ? `${INPUT_CLASS} min-w-24` : INPUT_CLASS}
+                className={sizedInputClass}
               />
             )}
         </div>
 
-        <Button
-          type="button"
-          onClick={() => onChange({ ...condition, disabled: isDisabled ? undefined : true })}
-          aria-pressed={isDisabled}
-          aria-label={isDisabled ? "恢复启用窗口条件" : "临时禁用窗口条件"}
-          title={isDisabled ? "已禁用，点击启用" : "临时禁用"}
-          className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${
-            isDisabled
-              ? "bg-surface-2 text-ink-muted hover:bg-surface-3 hover:text-ink"
-              : "text-ink-subtle hover:bg-control-hover hover:text-ink"
-          }`}
-        >
-          {isDisabled ? <EyeSlash size={15} /> : <Eye size={15} />}
-        </Button>
-
-        <Button
-          type="button"
-          onClick={onRemove}
-          aria-label="删除窗口条件"
-          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded text-ink-subtle hover:bg-danger/10 hover:text-danger focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-        >
-          <Trash size={15} />
-        </Button>
+        <ToggleDisableButton
+          disabled={isDisabled}
+          ariaLabel={isDisabled ? "恢复启用窗口条件" : "临时禁用窗口条件"}
+          onToggle={() => onChange({ ...condition, disabled: isDisabled ? undefined : true })}
+        />
+        <RemoveIconButton onClick={onRemove} ariaLabel="删除窗口条件" />
       </div>
     </div>
   );

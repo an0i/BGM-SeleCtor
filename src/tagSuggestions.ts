@@ -1,4 +1,6 @@
 import { getDbConnection, runSql } from "./db.ts";
+import { formatLikeLiteral } from "./query/index.ts";
+import { setBoundedMapEntry } from "./utils.ts";
 
 export interface TagSuggestion {
   name: string;
@@ -18,24 +20,6 @@ const MAX_TAG_PAGE_CACHE_SIZE = 200;
 let metaTagsCachePromise: Promise<TagSuggestion[]> | null = null;
 let tagStatsReadyPromise: Promise<void> | null = null;
 const tagPageCache = new Map<string, TagSuggestionPage>();
-
-function escapeSqlLike(raw: string): string {
-  return raw
-    .replaceAll("'", "''")
-    .replaceAll("\\", "\\\\")
-    .replaceAll("%", "\\%")
-    .replaceAll("_", "\\_");
-}
-
-function setBoundedCache(key: string, value: TagSuggestionPage): void {
-  if (tagPageCache.size >= MAX_TAG_PAGE_CACHE_SIZE) {
-    const oldestKey = tagPageCache.keys().next().value;
-    if (oldestKey !== undefined) {
-      tagPageCache.delete(oldestKey);
-    }
-  }
-  tagPageCache.set(key, value);
-}
 
 function ensureTagStatsTable(): Promise<void> {
   if (tagStatsReadyPromise) return tagStatsReadyPromise;
@@ -65,7 +49,7 @@ function ensureTagStatsTable(): Promise<void> {
   return tagStatsReadyPromise;
 }
 
-export function getMetaTagSuggestions(): Promise<TagSuggestion[]> {
+function getMetaTagSuggestions(): Promise<TagSuggestion[]> {
   if (metaTagsCachePromise) return metaTagsCachePromise;
 
   metaTagsCachePromise = runSql<{ tag: string; freq: number }>(`
@@ -95,17 +79,27 @@ export function getMetaTagSuggestions(): Promise<TagSuggestion[]> {
 export async function searchTagSuggestions(
   query: string,
   page = 1,
+  excludeNames?: ReadonlyArray<string>,
   pageSize = DEFAULT_PAGE_SIZE,
 ): Promise<TagSuggestionPage> {
   const safePage = Math.max(1, page);
   const trimmed = query.trim();
-  const cacheKey = `${trimmed.toLowerCase()}::${safePage}::${pageSize}`;
+  const excluded = excludeNames?.length ? [...new Set(excludeNames)].sort() : [];
+  const cacheKey = `${trimmed.toLowerCase()}::${safePage}::${pageSize}::${excluded.join("\0")}`;
   const cached = tagPageCache.get(cacheKey);
   if (cached) return cached;
 
   await ensureTagStatsTable();
 
-  const whereClause = trimmed ? `WHERE tag ILIKE '%${escapeSqlLike(trimmed)}%' ESCAPE '\\'` : "";
+  const clauses: string[] = [];
+  if (trimmed) {
+    clauses.push(`tag ILIKE ${formatLikeLiteral(trimmed)} ESCAPE '\\'`);
+  }
+  if (excluded.length > 0) {
+    const inList = excluded.map((name) => `'${name.replaceAll("'", "''")}'`).join(", ");
+    clauses.push(`tag NOT IN (${inList})`);
+  }
+  const whereClause = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
   const offset = (safePage - 1) * pageSize;
 
   const { rows } = await runSql<{
@@ -133,19 +127,25 @@ export async function searchTagSuggestions(
     page: safePage,
     pageSize,
   };
-  setBoundedCache(cacheKey, result);
+  setBoundedMapEntry(tagPageCache, cacheKey, result, MAX_TAG_PAGE_CACHE_SIZE);
   return result;
 }
 
 export async function searchMetaTagSuggestions(
   query: string,
   page = 1,
+  excludeNames?: ReadonlyArray<string>,
   pageSize = DEFAULT_PAGE_SIZE,
 ): Promise<TagSuggestionPage> {
   const safePage = Math.max(1, page);
   const all = await getMetaTagSuggestions();
   const trimmed = query.trim().toLowerCase();
-  const filtered = trimmed ? all.filter((item) => item.name.toLowerCase().includes(trimmed)) : all;
+  const excludedSet = excludeNames?.length ? new Set(excludeNames) : null;
+  const filtered = all.filter(
+    (item) =>
+      (!excludedSet || !excludedSet.has(item.name)) &&
+      (!trimmed || item.name.toLowerCase().includes(trimmed)),
+  );
   const offset = (safePage - 1) * pageSize;
   return {
     items: filtered.slice(offset, offset + pageSize),

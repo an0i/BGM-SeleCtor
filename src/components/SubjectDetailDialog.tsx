@@ -1,10 +1,10 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowSquareOut, Check, X } from "./ui/icons.ts";
+import { ArrowSquareOut, X } from "./ui/icons.ts";
+import { CopyableTag } from "./ui/CopyableTag.tsx";
 import { SubjectCover } from "./SubjectCover.tsx";
 import type { SubjectRow } from "../db.ts";
-import { SUBJECT_TYPE_LABEL_MAP } from "../editorState.ts";
-import { getSubjectSubTypeLabel } from "../query/index.ts";
+import { formatCount, getSubjectDisplayMeta, useCopyFeedback } from "../utils.ts";
 
 interface SubjectDetailDialogProps {
   row: SubjectRow | null;
@@ -46,40 +46,18 @@ function pct(part: number, total: number): string {
   return total > 0 ? `${((part / total) * 100).toFixed(1)}%` : "0%";
 }
 
-function formatCount(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return String(n);
-}
-
 export function SubjectDetailDialog({
   row,
   coverToken,
   typeBadgeClass,
   onClose,
 }: SubjectDetailDialogProps) {
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const copyTimerRef = useRef<number | null>(null);
-
-  const handleCopy = async (key: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey(key);
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-      copyTimerRef.current = window.setTimeout(() => setCopiedKey(null), 1000);
-    } catch {
-      setCopiedKey(null);
-    }
-  };
+  const { copiedKey, copy } = useCopyFeedback(1000);
+  const popupRef = useRef<HTMLDivElement | null>(null);
 
   if (!row) return null;
 
-  const title = row.name_cn || row.name || `#${row.id}`;
-  const subtitle = row.name_cn && row.name && row.name_cn !== row.name ? row.name : null;
-  const typeLabel =
-    getSubjectSubTypeLabel(row.type, row.platform) ?? SUBJECT_TYPE_LABEL_MAP.get(row.type);
+  const { title, subtitle, typeLabel } = getSubjectDisplayMeta(row);
   const href = `https://bgm.tv/subject/${row.id}`;
   const dateText =
     row.date ??
@@ -101,7 +79,10 @@ export function SubjectDetailDialog({
     >
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-ink/40" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[min(92vw,42rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-md bg-surface-1 shadow-lg focus:outline-none">
+        <Dialog.Popup
+          ref={popupRef}
+          className="fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[min(92vw,42rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-md bg-surface-1 shadow-lg focus:outline-none"
+        >
           <div className="flex items-start gap-3 border-b border-line/60 p-3.5">
             <SubjectCover
               id={row.id}
@@ -238,22 +219,17 @@ export function SubjectDetailDialog({
                 <div className="flex flex-wrap gap-1">
                   {row.meta_tags.map((tag) => {
                     const key = `m:${tag}`;
-                    const isCopied = copiedKey === key;
                     return (
-                      <button
+                      <CopyableTag
                         key={key}
-                        type="button"
-                        onClick={() => void handleCopy(key, tag)}
+                        variant="meta"
+                        size="sm"
+                        copied={copiedKey === key}
+                        onCopy={() => void copy(key, tag, popupRef.current)}
                         title={`点击复制 · ${tag}`}
-                        className="relative cursor-pointer rounded bg-blue-100/80 px-1.5 py-1 text-sm leading-none text-focus hover:bg-blue-200/70 focus-visible:outline-2 focus-visible:outline-focus"
                       >
-                        <span className={isCopied ? "invisible" : ""}>{tag}</span>
-                        {isCopied && (
-                          <span className="absolute inset-0 flex items-center justify-center">
-                            <Check size={12} />
-                          </span>
-                        )}
-                      </button>
+                        {tag}
+                      </CopyableTag>
                     );
                   })}
                 </div>
@@ -267,25 +243,18 @@ export function SubjectDetailDialog({
                 <div className="flex flex-wrap gap-1">
                   {row.tags.map((tag) => {
                     const key = `t:${tag.name}`;
-                    const isCopied = copiedKey === key;
                     return (
-                      <button
+                      <CopyableTag
                         key={key}
-                        type="button"
-                        onClick={() => void handleCopy(key, tag.name)}
+                        variant="user"
+                        size="sm"
+                        copied={copiedKey === key}
+                        onCopy={() => void copy(key, tag.name, popupRef.current)}
                         title={`点击复制 · ${tag.name}`}
-                        className="relative cursor-pointer rounded bg-surface-2 px-1.5 py-1 text-sm leading-none text-ink-muted hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-focus"
                       >
-                        <span className={isCopied ? "invisible" : ""}>
-                          {tag.name}{" "}
-                          <span className="text-ink-subtle">{tag.count.toLocaleString()}</span>
-                        </span>
-                        {isCopied && (
-                          <span className="absolute inset-0 flex items-center justify-center">
-                            <Check size={12} />
-                          </span>
-                        )}
-                      </button>
+                        {tag.name}{" "}
+                        <span className="text-ink-subtle">{tag.count.toLocaleString()}</span>
+                      </CopyableTag>
                     );
                   })}
                 </div>

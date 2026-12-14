@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "@base-ui/react/button";
 import { Checkbox } from "@base-ui/react/checkbox";
-import { Check, Eye, EyeSlash, FolderPlus, Trash } from "./ui/icons.ts";
+import { Check, FolderPlus, Trash } from "./ui/icons.ts";
 import { BaseSelect, type SelectOption } from "./ui/BaseSelect.tsx";
+import { ToggleDisableButton } from "./ui/EditorPrimitives.tsx";
 import { SegmentedControl } from "./ui/SegmentedControl.tsx";
 import {
   createDefaultGroup,
@@ -23,8 +24,6 @@ interface ConditionGroupEditorProps<TCondition extends { id: string; kind: "cond
     onUpdate: (nextCondition: TCondition) => void,
     onRemove: () => void,
   ) => ReactNode;
-  isRoot?: boolean;
-  embedded?: boolean;
   depth?: number;
   title?: string;
 }
@@ -48,8 +47,6 @@ export function ConditionGroupEditor<TCondition extends { id: string; kind: "con
   addConditionLabel = "+ 添加条件",
   createCondition,
   renderCondition,
-  isRoot = false,
-  embedded = false,
   depth = 0,
   title,
 }: ConditionGroupEditorProps<TCondition>) {
@@ -57,24 +54,10 @@ export function ConditionGroupEditor<TCondition extends { id: string; kind: "con
 
   const containerClass =
     depth === 0
-      ? embedded
-        ? ""
-        : "rounded bg-surface-1 p-2"
+      ? ""
       : `relative rounded border py-2 pr-2 pl-3.5 ${
           deleteHovered ? "border-danger/50 bg-danger/5" : "border-line/60 bg-canvas/40"
         }`;
-
-  const handleLogicChange = (logic: Logic) => {
-    onChange({ ...group, logic });
-  };
-
-  const handleNotChange = (not: boolean) => {
-    onChange({ ...group, not });
-  };
-
-  const handleToggleDisabled = () => {
-    onChange({ ...group, disabled: group.disabled ? undefined : true });
-  };
 
   const handleAddCondition = (selected: string) => {
     if (!selected) return;
@@ -93,13 +76,17 @@ export function ConditionGroupEditor<TCondition extends { id: string; kind: "con
   };
 
   const handleUpdateChild = (index: number, nextChild: EditorConditionNode<TCondition>) => {
-    const nextItems = group.items.map((child, idx) => (idx === index ? nextChild : child));
-    onChange({ ...group, items: nextItems });
+    onChange({
+      ...group,
+      items: group.items.map((child, idx) => (idx === index ? nextChild : child)),
+    });
   };
 
   const handleRemoveChild = (index: number) => {
-    const nextItems = group.items.filter((_, idx) => idx !== index);
-    onChange({ ...group, items: nextItems });
+    onChange({
+      ...group,
+      items: group.items.filter((_, idx) => idx !== index),
+    });
   };
 
   return (
@@ -130,13 +117,13 @@ export function ConditionGroupEditor<TCondition extends { id: string; kind: "con
             ariaLabel="逻辑连接符"
             value={group.logic}
             options={LOGIC_OPTIONS}
-            onValueChange={handleLogicChange}
+            onValueChange={(logic) => onChange({ ...group, logic })}
           />
 
           <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded px-2 text-sm text-ink-muted hover:bg-control-hover select-none">
             <Checkbox.Root
               checked={group.not}
-              onCheckedChange={(checked) => handleNotChange(checked)}
+              onCheckedChange={(not) => onChange({ ...group, not })}
               className="flex h-4 w-4 items-center justify-center rounded border border-line bg-surface-1 text-focus focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-[checked]:border-focus data-[checked]:bg-focus data-[checked]:text-white"
             >
               <Checkbox.Indicator className="flex items-center justify-center">
@@ -147,23 +134,14 @@ export function ConditionGroupEditor<TCondition extends { id: string; kind: "con
           </label>
         </div>
 
-        <Button
-          type="button"
-          onClick={handleToggleDisabled}
-          aria-pressed={Boolean(group.disabled)}
-          aria-label={group.disabled ? "恢复启用条件组" : "临时禁用条件组"}
-          title={group.disabled ? "已禁用，点击启用" : "临时禁用"}
-          className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded px-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${
-            group.disabled
-              ? "bg-surface-2 text-ink-muted hover:bg-surface-3 hover:text-ink"
-              : "text-ink-subtle hover:bg-control-hover hover:text-ink"
-          }`}
-        >
-          {group.disabled ? <EyeSlash size={15} /> : <Eye size={15} />}
-          <span>{group.disabled ? "已禁用" : "禁用"}</span>
-        </Button>
+        <ToggleDisableButton
+          disabled={Boolean(group.disabled)}
+          showLabel
+          ariaLabel={group.disabled ? "恢复启用条件组" : "临时禁用条件组"}
+          onToggle={() => onChange({ ...group, disabled: group.disabled ? undefined : true })}
+        />
 
-        {!isRoot && onRemove && (
+        {depth > 0 && onRemove && (
           <Button
             type="button"
             onClick={onRemove}

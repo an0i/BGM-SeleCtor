@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
-import { astToSql, jsonToSql, type QueryAst } from "./index.ts";
+import { astToSql, parseQueryAst, type QueryAst } from "./index.ts";
 
 const FROM_PARQUET = "read_parquet('src/subject.parquet')";
 
@@ -24,7 +24,7 @@ async function runQuery(ast: QueryAst, select = "id, type, name, name_cn, score,
   return { sql, rows: result.getRowObjectsJson() };
 }
 
-await describe("astToSql / jsonToSql", async () => {
+await describe("astToSql / parseQueryAst", async () => {
   await it("compiles empty query and ignores empty condition groups", () => {
     assert.equal(astToSql({}), "SELECT *\nFROM subject");
     assert.equal(
@@ -178,7 +178,7 @@ await describe("astToSql / jsonToSql", async () => {
       ],
     });
 
-    const sql = jsonToSql(json, {
+    const sql = astToSql(parseQueryAst(JSON.parse(json)), {
       select: "id, year, score",
       from: FROM_PARQUET,
     });
@@ -460,33 +460,33 @@ await describe("astToSql / jsonToSql", async () => {
 
   await it("rejects invalid fields, mismatched operators/values, and SQL injection attempts", () => {
     assert.throws(() =>
-      jsonToSql({
+      parseQueryAst({
         where: { logic: "and", items: [{ field: "id; DROP TABLE subject", op: "=", value: 1 }] },
       }),
     );
     assert.throws(() =>
-      jsonToSql({
+      parseQueryAst({
         where: { logic: "and", items: [{ field: "score", op: "contains", value: "8" }] },
       }),
     );
     assert.throws(() =>
-      jsonToSql({
+      parseQueryAst({
         where: { logic: "and", items: [{ field: "date", op: "=", value: "2023-02-30" }] },
       }),
     );
     assert.throws(() =>
-      jsonToSql({
+      parseQueryAst({
         qualify: {
           logic: "and",
           items: [{ window: { fn: "row_number", field: "score" }, op: "<=", value: 5 }],
         },
       }),
     );
-    assert.throws(() => jsonToSql({ limit: -1 }));
-    assert.throws(() => jsonToSql({ steps: [] }));
-    assert.throws(() => jsonToSql({ steps: [{ name: "bad name; DROP TABLE subject" }, {}] }));
-    assert.throws(() => jsonToSql({ steps: [{ name: "subject" }, {}] }));
-    assert.throws(() => jsonToSql({ steps: [{ name: "s1" }, { name: "s1" }, {}] }));
-    assert.throws(() => jsonToSql({ limit: 5, steps: [{ limit: 5 }] }));
+    assert.throws(() => parseQueryAst({ limit: -1 }));
+    assert.throws(() => parseQueryAst({ steps: [] }));
+    assert.throws(() => parseQueryAst({ steps: [{ name: "bad name; DROP TABLE subject" }, {}] }));
+    assert.throws(() => parseQueryAst({ steps: [{ name: "subject" }, {}] }));
+    assert.throws(() => parseQueryAst({ steps: [{ name: "s1" }, { name: "s1" }, {}] }));
+    assert.throws(() => parseQueryAst({ limit: 5, steps: [{ limit: 5 }] }));
   });
 });

@@ -10,12 +10,11 @@ import {
   Check,
   Code,
   Copy,
-  Eye,
-  EyeSlash,
   Plus,
   Sparkle,
-  Trash,
 } from "./ui/icons.ts";
+import { FIELD_OPTIONS, INPUT_CLASS } from "./ui/editorOptions.ts";
+import { RemoveIconButton, ToggleDisableButton } from "./ui/EditorPrimitives.tsx";
 import { ConditionGroupEditor } from "./ConditionGroupEditor.tsx";
 import { WhereConditionRow } from "./WhereConditionRow.tsx";
 import { QualifyConditionRow } from "./QualifyConditionRow.tsx";
@@ -35,21 +34,9 @@ import {
   type EditorQueryStep,
   type EditorWhereCondition,
 } from "../editorState.ts";
-import {
-  FIELD_NAMES,
-  FIELDS,
-  QueryAstSchema,
-  type FieldName,
-  type QueryAst,
-  type WindowFn,
-} from "../query/index.ts";
+import { parseQueryAst, type FieldName, type QueryAst, type WindowFn } from "../query/index.ts";
+import { useCopyFeedback } from "../utils.ts";
 import subjectMeta from "../subject.meta.json";
-import subjectPrompt from "../subject.prompt.md?raw";
-
-const WHERE_FIELD_OPTIONS = FIELD_NAMES.map((key) => ({
-  value: key,
-  label: FIELDS[key].label,
-}));
 
 const QUALIFY_FN_OPTIONS = WINDOW_FN_OPTIONS.map((opt) => ({
   value: opt.value,
@@ -69,10 +56,9 @@ const ARCHIVE_DATE = subjectMeta.archiveCreatedAt.slice(0, 10);
 export function FilterControls({ state, ast, sql, warnings, onChange }: FilterControlsProps) {
   const [jsonDraft, setJsonDraft] = useState<string | null>(null);
   const [jsonError, setJsonError] = useState<string | null>(null);
-  const [copiedSql, setCopiedSql] = useState(false);
-  const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewTab, setPreviewTab] = useState<"sql" | "json">("sql");
+  const { copiedKey, copy } = useCopyFeedback<"sql" | "prompt">(1500);
 
   const formattedJson = previewOpen && previewTab === "json" ? JSON.stringify(ast, null, 2) : "";
 
@@ -101,34 +87,18 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
   const handleApplyJson = () => {
     if (jsonDraft === null) return;
     try {
-      const parsedRaw: unknown = JSON.parse(jsonDraft);
-      const validated = QueryAstSchema.parse(parsedRaw);
+      const validated = parseQueryAst(JSON.parse(jsonDraft));
       setJsonError(null);
       setJsonDraft(null);
-      onChange(astToEditorState(validated));
+      onChange(astToEditorState(validated, true));
     } catch (err) {
       setJsonError(err instanceof Error ? err.message : "JSON 格式无效");
     }
   };
 
-  const handleCopySql = async () => {
-    try {
-      await navigator.clipboard.writeText(sql);
-      setCopiedSql(true);
-      setTimeout(() => setCopiedSql(false), 1500);
-    } catch {
-      setCopiedSql(false);
-    }
-  };
-
   const handleCopyLlmPrompt = async () => {
-    try {
-      await navigator.clipboard.writeText(subjectPrompt);
-      setCopiedPrompt(true);
-      setTimeout(() => setCopiedPrompt(false), 1500);
-    } catch {
-      setCopiedPrompt(false);
-    }
+    const { default: subjectPrompt } = await import("../subject.prompt.md?raw");
+    await copy("prompt", subjectPrompt);
   };
 
   return (
@@ -147,7 +117,7 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
             onClick={() => {
               setJsonDraft(null);
               setJsonError(null);
-              onChange(astToEditorState(createPresetAst()));
+              onChange(astToEditorState(createPresetAst(), true));
             }}
             className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
           >
@@ -159,7 +129,7 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
             onClick={() => {
               setJsonDraft(null);
               setJsonError(null);
-              onChange(astToEditorState(createDefaultAst()));
+              onChange(astToEditorState(createDefaultAst(), true));
             }}
             className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
           >
@@ -208,42 +178,27 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
                       aria-label={`步骤 ${index + 1} 标识`}
                       value={step.name}
                       onValueChange={(name) => handleUpdateStep(index, { name })}
-                      className={`h-8 field-sizing-content min-w-24 rounded border border-line bg-surface-1 px-2.5 text-sm text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${
-                        isDisabled ? "opacity-45" : ""
-                      }`}
+                      className={`${INPUT_CLASS} min-w-24 ${isDisabled ? "opacity-45" : ""}`}
                     />
                   )}
                   <span className="text-sm text-ink-subtle">
                     {isDisabled ? "已跳过" : `来自 ${sourceLabel}`}
                   </span>
-                  <Button
-                    type="button"
-                    onClick={() =>
-                      handleUpdateStep(index, { disabled: isDisabled ? undefined : true })
-                    }
-                    aria-pressed={isDisabled}
-                    aria-label={
+                  <ToggleDisableButton
+                    disabled={isDisabled}
+                    showLabel
+                    ariaLabel={
                       isDisabled ? `恢复启用步骤 ${index + 1}` : `临时禁用步骤 ${index + 1}`
                     }
-                    title={isDisabled ? "已禁用，点击启用" : "临时禁用"}
-                    className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded px-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${
-                      isDisabled
-                        ? "bg-surface-2 text-ink-muted hover:bg-surface-3 hover:text-ink"
-                        : "text-ink-subtle hover:bg-control-hover hover:text-ink"
-                    }`}
-                  >
-                    {isDisabled ? <EyeSlash size={15} /> : <Eye size={15} />}
-                    <span>{isDisabled ? "已禁用" : "禁用"}</span>
-                  </Button>
+                    onToggle={() =>
+                      handleUpdateStep(index, { disabled: isDisabled ? undefined : true })
+                    }
+                  />
                   {state.steps.length > 1 && (
-                    <Button
-                      type="button"
+                    <RemoveIconButton
                       onClick={() => handleRemoveStep(index)}
-                      aria-label={`删除步骤 ${index + 1}`}
-                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded text-ink-subtle hover:bg-danger/10 hover:text-danger focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-                    >
-                      <Trash size={15} />
-                    </Button>
+                      ariaLabel={`删除步骤 ${index + 1}`}
+                    />
                   )}
                 </div>
                 <hr className="my-2 border-0 border-t border-line/60" />
@@ -252,12 +207,10 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
 
             <div className={isDisabled ? "opacity-45" : ""}>
               <ConditionGroupEditor<EditorWhereCondition>
-                isRoot
-                embedded
                 title="筛选条件"
                 group={step.where}
                 onChange={(where) => handleUpdateStep(index, { where })}
-                addConditionOptions={WHERE_FIELD_OPTIONS}
+                addConditionOptions={FIELD_OPTIONS}
                 addConditionLabel="+ 条件"
                 createCondition={(field) => createDefaultWhereCondition(field as FieldName)}
                 renderCondition={(condition, onUpdate, onRemove) => (
@@ -272,8 +225,6 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
               <hr className="my-2 border-0 border-t border-line/60" />
 
               <ConditionGroupEditor<EditorQualifyCondition>
-                isRoot
-                embedded
                 title="窗口筛选"
                 group={step.qualify}
                 onChange={(qualify) => handleUpdateStep(index, { qualify })}
@@ -373,11 +324,15 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
               {previewTab === "sql" && (
                 <Button
                   type="button"
-                  onClick={() => void handleCopySql()}
+                  onClick={() => void copy("sql", sql)}
                   className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                 >
-                  {copiedSql ? <Check size={15} className="text-focus" /> : <Copy size={15} />}
-                  <span>{copiedSql ? "已复制" : "复制 SQL"}</span>
+                  {copiedKey === "sql" ? (
+                    <Check size={15} className="text-focus" />
+                  ) : (
+                    <Copy size={15} />
+                  )}
+                  <span>{copiedKey === "sql" ? "已复制" : "复制 SQL"}</span>
                 </Button>
               )}
               {previewTab === "json" && (
@@ -387,12 +342,12 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
                   title="复制包含当前数据库结构、各列数据分布与范围、查询 Schema 及 5 条随机抽样条目的 LLM 提示词"
                   className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                 >
-                  {copiedPrompt ? (
+                  {copiedKey === "prompt" ? (
                     <Check size={15} className="text-focus" />
                   ) : (
                     <Sparkle size={15} />
                   )}
-                  <span>{copiedPrompt ? "已复制" : "复制 LLM 提示词"}</span>
+                  <span>{copiedKey === "prompt" ? "已复制" : "复制 LLM 提示词"}</span>
                 </Button>
               )}
             </div>

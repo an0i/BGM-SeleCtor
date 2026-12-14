@@ -5,7 +5,7 @@ export interface SelectOption<T extends string = string> {
   label: string;
 }
 
-export interface SelectOptionGroup<T extends string = string> {
+interface SelectOptionGroup<T extends string = string> {
   label: string;
   options: ReadonlyArray<SelectOption<T>>;
 }
