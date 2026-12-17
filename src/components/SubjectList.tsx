@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Button } from "@base-ui/react/button";
 import { Checkbox } from "@base-ui/react/checkbox";
 import { Input } from "@base-ui/react/input";
@@ -98,28 +98,24 @@ const STAT_CARDS: ReadonlyArray<StatCardConfig> = [
   },
 ];
 
-export function SubjectList({
-  rows,
-  coverToken,
-  stats,
-  statsEnabled,
-  onStatsEnabledChange,
-  page,
-  pageSize,
-  hasNext,
-  onPageChange,
-  elapsedMs,
-  loading,
-  error,
-}: SubjectListProps) {
-  const [pageDraft, setPageDraft] = useState<string | null>(null);
-  const [selectedRow, setSelectedRow] = useState<SubjectRow | null>(null);
-  const { copiedKey, copy } = useCopyFeedback(1000);
+interface PageNavProps {
+  page: number;
+  totalPages: number | null;
+  hasNext: boolean;
+  loading: boolean;
+  onPageChange: (page: number) => void;
+  className?: string;
+}
 
-  const totalPages = stats !== null ? Math.max(1, Math.ceil(stats.total / pageSize)) : null;
-  const showPager = page > 1 || hasNext;
-  const start = (page - 1) * pageSize + 1;
-  const end = (page - 1) * pageSize + rows.length;
+function PageNav({
+  page,
+  totalPages,
+  hasNext,
+  loading,
+  onPageChange,
+  className = "",
+}: PageNavProps) {
+  const [pageDraft, setPageDraft] = useState<string | null>(null);
 
   const commitPageDraft = () => {
     if (pageDraft === null) return;
@@ -135,7 +131,89 @@ export function SubjectList({
   };
 
   return (
-    <section className="flex flex-col gap-2">
+    <div className={`flex flex-wrap items-center gap-1.5 ${className}`.trim()}>
+      <span className="inline-flex items-center gap-1 text-ink-subtle">
+        <span>第</span>
+        <Input
+          aria-label="页码"
+          inputMode="numeric"
+          value={pageDraft ?? String(page)}
+          onValueChange={(val) => setPageDraft(val)}
+          onBlur={commitPageDraft}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              commitPageDraft();
+              e.currentTarget.blur();
+            } else if (e.key === "Escape") {
+              setPageDraft(null);
+              e.currentTarget.blur();
+            }
+          }}
+          className="h-8 field-sizing-content min-w-10 rounded border border-line bg-surface-1 px-2 text-center text-sm text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+        />
+        <span>{totalPages !== null ? `/ ${totalPages} 页` : "页"}</span>
+      </span>
+      <Button
+        type="button"
+        disabled={loading || page <= 1}
+        onClick={() => {
+          setPageDraft(null);
+          onPageChange(page - 1);
+        }}
+        className={PAGE_BTN_CLASS}
+      >
+        <CaretLeft size={15} />
+        <span>上一页</span>
+      </Button>
+      <Button
+        type="button"
+        disabled={loading || !hasNext}
+        onClick={() => {
+          setPageDraft(null);
+          onPageChange(page + 1);
+        }}
+        className={PAGE_BTN_CLASS}
+      >
+        <span>下一页</span>
+        <CaretRight size={15} />
+      </Button>
+    </div>
+  );
+}
+
+export function SubjectList({
+  rows,
+  coverToken,
+  stats,
+  statsEnabled,
+  onStatsEnabledChange,
+  page,
+  pageSize,
+  hasNext,
+  onPageChange,
+  elapsedMs,
+  loading,
+  error,
+}: SubjectListProps) {
+  const sectionRef = useRef<HTMLElement>(null);
+  const [selectedRow, setSelectedRow] = useState<SubjectRow | null>(null);
+  const { copiedKey, copy } = useCopyFeedback(1000);
+
+  const totalPages = stats !== null ? Math.max(1, Math.ceil(stats.total / pageSize)) : null;
+  const showPager = page > 1 || hasNext;
+  const start = (page - 1) * pageSize + 1;
+  const end = (page - 1) * pageSize + rows.length;
+
+  const handleBottomPageChange = (nextPage: number) => {
+    onPageChange(nextPage);
+    const el = sectionRef.current;
+    if (el && el.getBoundingClientRect().top < 0) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  return (
+    <section ref={sectionRef} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded bg-surface-1 p-2 text-sm">
         <span className="font-medium text-ink">结果</span>
         <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded px-2 text-sm text-ink-muted hover:bg-control-hover select-none">
@@ -165,53 +243,14 @@ export function SubjectList({
           </span>
         )}
         {showPager && (
-          <div className="ml-auto flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-ink-subtle">
-              <span>第</span>
-              <Input
-                aria-label="页码"
-                inputMode="numeric"
-                value={pageDraft ?? String(page)}
-                onValueChange={(val) => setPageDraft(val)}
-                onBlur={commitPageDraft}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    commitPageDraft();
-                    e.currentTarget.blur();
-                  } else if (e.key === "Escape") {
-                    setPageDraft(null);
-                    e.currentTarget.blur();
-                  }
-                }}
-                className="h-8 field-sizing-content min-w-10 rounded border border-line bg-surface-1 px-2 text-center text-sm text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-              />
-              <span>{totalPages !== null ? `/ ${totalPages} 页` : "页"}</span>
-            </span>
-            <Button
-              type="button"
-              disabled={loading || page <= 1}
-              onClick={() => {
-                setPageDraft(null);
-                onPageChange(page - 1);
-              }}
-              className={PAGE_BTN_CLASS}
-            >
-              <CaretLeft size={15} />
-              <span>上一页</span>
-            </Button>
-            <Button
-              type="button"
-              disabled={loading || !hasNext}
-              onClick={() => {
-                setPageDraft(null);
-                onPageChange(page + 1);
-              }}
-              className={PAGE_BTN_CLASS}
-            >
-              <span>下一页</span>
-              <CaretRight size={15} />
-            </Button>
-          </div>
+          <PageNav
+            page={page}
+            totalPages={totalPages}
+            hasNext={hasNext}
+            loading={loading}
+            onPageChange={onPageChange}
+            className="ml-auto"
+          />
         )}
       </div>
 
@@ -381,6 +420,18 @@ export function SubjectList({
             );
           })}
         </ul>
+      )}
+
+      {showPager && rows.length > 0 && (
+        <div className="flex flex-wrap items-center justify-end rounded bg-surface-1 p-2 text-sm">
+          <PageNav
+            page={page}
+            totalPages={totalPages}
+            hasNext={hasNext}
+            loading={loading}
+            onPageChange={handleBottomPageChange}
+          />
+        </div>
       )}
 
       <SubjectDetailDialog
