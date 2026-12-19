@@ -406,13 +406,12 @@ export function SubjectList({
                         {row.date}
                       </span>
                     )}
-                    <span
-                      title={`收藏人数 ${row.favorite_total.toLocaleString()}`}
-                      className="inline-flex items-center gap-0.5"
-                    >
-                      <BookmarkSimple size={13} />
-                      {formatCount(row.favorite_total)}
-                    </span>
+                    {row.rank !== null && (
+                      <span title="排名" className="inline-flex items-center gap-0.5">
+                        <Trophy size={13} />
+                        {row.rank}
+                      </span>
+                    )}
                     {(row.score !== null || row.score_total > 0) && (
                       <span
                         title={`评分人数 ${row.score_total.toLocaleString()}`}
@@ -422,12 +421,13 @@ export function SubjectList({
                         {`${row.score !== null ? row.score.toFixed(1) : ""}${row.score_total > 0 ? `(${formatCount(row.score_total)})` : ""}`}
                       </span>
                     )}
-                    {row.rank !== null && (
-                      <span title="排名" className="inline-flex items-center gap-0.5">
-                        <Trophy size={13} />
-                        {row.rank}
-                      </span>
-                    )}
+                    <span
+                      title={`收藏人数 ${row.favorite_total.toLocaleString()}`}
+                      className="inline-flex items-center gap-0.5"
+                    >
+                      <BookmarkSimple size={13} />
+                      {formatCount(row.favorite_total)}
+                    </span>
                   </div>
                 </div>
               </li>
