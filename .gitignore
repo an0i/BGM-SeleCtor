@@ -1,5 +1,6 @@
 /tmp
 /dist-single
+.wrangler
 
 # Logs
 logs

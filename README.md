@@ -43,7 +43,16 @@ pnpm build:parquet
 | `pnpm build:cdn`                 | `dist-single/BGM-SeleCtor-cdn.html` | 单文件版（CDN 加载 WASM） |
 | `pnpm build:eh`                  | `dist-single/BGM-SeleCtor-eh.html`  | 离线单文件版（WASM EH）   |
 | `pnpm build:mvp`                 | `dist-single/BGM-SeleCtor-mvp.html` | 离线单文件版（WASM MVP）  |
+| `pnpm build:single-index`        | `dist-single/index.html` 等         | 生成单文件入口页与静态资源 |
+| `pnpm build:single`              | `dist-single/`                      | 构建全部单文件版及入口页  |
 | `pnpm build:all`                 | 以上全部                            | 类型检查并构建全部目标    |
+
+部署单文件站到 Cloudflare Workers Static Assets（配置文件见 `wrangler.jsonc`）：
+
+```bash
+pnpm build:single
+wrangler deploy
+```
 
 检查与测试：
 

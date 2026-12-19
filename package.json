@@ -11,7 +11,9 @@
     "build:cdn": "BUILD_TARGET=cdn vite build",
     "build:eh": "BUILD_TARGET=eh vite build",
     "build:mvp": "BUILD_TARGET=mvp vite build",
-    "build:all": "tsc -b && pnpm build:dist && pnpm build:cdn && pnpm build:eh && pnpm build:mvp",
+    "build:single-index": "node scripts/build_single_index.ts",
+    "build:single": "tsc -b && pnpm build:cdn && pnpm build:eh && pnpm build:mvp && pnpm build:single-index",
+    "build:all": "tsc -b && pnpm build:dist && pnpm build:cdn && pnpm build:eh && pnpm build:mvp && pnpm build:single-index",
     "lint": "oxlint",
     "preview": "vite preview"
   },
