@@ -38,11 +38,6 @@ import { parseQueryAst, type FieldName, type QueryAst, type WindowFn } from "../
 import { useCopyFeedback } from "../utils.ts";
 import subjectMeta from "../subject.meta.json";
 
-const QUALIFY_FN_OPTIONS = WINDOW_FN_OPTIONS.map((opt) => ({
-  value: opt.value,
-  label: opt.label,
-}));
-
 interface FilterControlsProps {
   state: EditorQueryState;
   ast: QueryAst;
@@ -90,7 +85,7 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
       const validated = parseQueryAst(JSON.parse(jsonDraft));
       setJsonError(null);
       setJsonDraft(null);
-      onChange(astToEditorState(validated, true));
+      onChange(astToEditorState(validated));
     } catch (err) {
       setJsonError(err instanceof Error ? err.message : "JSON 格式无效");
     }
@@ -117,7 +112,7 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
             onClick={() => {
               setJsonDraft(null);
               setJsonError(null);
-              onChange(astToEditorState(createPresetAst(), true));
+              onChange(astToEditorState(createPresetAst()));
             }}
             className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
           >
@@ -129,7 +124,7 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
             onClick={() => {
               setJsonDraft(null);
               setJsonError(null);
-              onChange(astToEditorState(createDefaultAst(), true));
+              onChange(astToEditorState(createDefaultAst()));
             }}
             className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-line bg-control px-2.5 text-sm text-ink hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
           >
@@ -165,7 +160,7 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
 
         return (
           <div key={step.id} className="flex flex-col rounded bg-surface-1 p-2">
-            {(state.steps.length > 1 || index > 0 || isDisabled) && (
+            {(state.steps.length > 1 || isDisabled) && (
               <>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span
@@ -228,7 +223,7 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
                 title="窗口筛选"
                 group={step.qualify}
                 onChange={(qualify) => handleUpdateStep(index, { qualify })}
-                addConditionOptions={QUALIFY_FN_OPTIONS}
+                addConditionOptions={WINDOW_FN_OPTIONS}
                 addConditionLabel="+ 窗口条件"
                 createCondition={(fn) => createDefaultQualifyCondition(fn as WindowFn)}
                 renderCondition={(condition, onUpdate, onRemove) => (

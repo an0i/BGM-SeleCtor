@@ -6,7 +6,6 @@ import {
   getWindowResultType,
   isConditionGroup,
   isValidIsoDate,
-  parseQueryAst,
   type ConditionGroup,
   type ConditionValue,
   type FieldName,
@@ -174,13 +173,11 @@ export function getOperatorsForField(
             "!=",
             "starts_with",
             "ends_with",
-            "in",
-            "not_in",
             "is_null",
             "is_not_null",
           ]
         : fieldType === "string_list" || fieldType === "tag_list"
-          ? ["has_any", "has_all", "not_has", "has", "is_not_empty", "is_empty"]
+          ? ["has_any", "has_all", "not_has"]
           : allOps;
 
   const listToFilter: readonly Operator[] =
@@ -193,14 +190,6 @@ export function getOperatorsForField(
       if (op === currentOp) return true;
       if (!nullable && (op === "is_null" || op === "is_not_null")) return false;
       if ((op === "in" || op === "not_in") && !IN_OP_FIELDS.has(field)) return false;
-      if (
-        (fieldType === "string_list" || fieldType === "tag_list") &&
-        op !== "has_any" &&
-        op !== "has_all" &&
-        op !== "not_has"
-      ) {
-        return false;
-      }
       if (
         (field === "type" || field === "platform") &&
         (op === ">" || op === ">=" || op === "<" || op === "<=" || op === "between")
@@ -223,7 +212,7 @@ export function getOperatorsForWindowType(
   return preferredOrder.map((op) => ({ value: op, label: OPERATOR_LABELS[op] }));
 }
 
-export function getDefaultOpForField(field: FieldName): Operator {
+function getDefaultOpForField(field: FieldName): Operator {
   return getOperatorsForField(field)[0].value;
 }
 
@@ -723,14 +712,13 @@ function stepFromAst(step: QueryStep, index: number): EditorQueryStep {
   };
 }
 
-export function astToEditorState(ast: QueryAst, skipValidation = false): EditorQueryState {
-  const parsed = skipValidation ? ast : parseQueryAst(ast);
-  if (parsed.steps && parsed.steps.length > 0) {
+export function astToEditorState(ast: QueryAst): EditorQueryState {
+  if (ast.steps && ast.steps.length > 0) {
     return {
-      steps: parsed.steps.map((step, idx) => stepFromAst(step, idx)),
+      steps: ast.steps.map((step, idx) => stepFromAst(step, idx)),
     };
   }
   return {
-    steps: [stepFromAst(parsed, 0)],
+    steps: [stepFromAst(ast, 0)],
   };
 }

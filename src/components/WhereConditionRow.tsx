@@ -11,7 +11,7 @@ import { TagSuggestInput } from "./ui/TagSuggestInput.tsx";
 import { searchMetaTagSuggestions, searchTagSuggestions } from "../tagSuggestions.ts";
 import {
   applyOperatorTransition,
-  getDefaultOpForField,
+  createDefaultWhereCondition,
   getDefaultValueForField,
   getOperatorsForField,
   type EditorWhereCondition,
@@ -38,15 +38,10 @@ export function WhereConditionRow({ condition, onChange, onRemove }: WhereCondit
   const selectedValues = condition.values ?? [];
 
   const handleFieldChange = (nextField: FieldName) => {
-    const nextOp = getDefaultOpForField(nextField);
-    const defaultVal = getDefaultValueForField(nextField);
     onChange({
-      ...condition,
-      field: nextField,
-      op: nextOp,
-      value: ARRAY_OPS.has(nextOp) ? "" : defaultVal,
-      valueEnd: undefined,
-      values: ARRAY_OPS.has(nextOp) ? (defaultVal ? [defaultVal] : []) : undefined,
+      ...createDefaultWhereCondition(nextField),
+      id: condition.id,
+      ...(condition.disabled ? { disabled: true } : {}),
     });
   };
 

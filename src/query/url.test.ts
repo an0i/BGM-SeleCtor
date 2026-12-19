@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
 import {
-  astToShareCode,
+  astJsonToUrl,
   astToShareOutputs,
   astToSql,
-  astToUrl,
   hasQueryParam,
   shareInputToAst,
   urlToAst,
@@ -29,9 +28,8 @@ after(() => {
 
 await describe("url <-> ast -> sql", async () => {
   await it("handles empty queries and missing params", async () => {
-    assert.equal(await astToUrl({}), "");
     assert.equal(
-      await astToUrl({}, "https://bgm.example/?foo=1&q=stale"),
+      await astJsonToUrl("{}", "https://bgm.example/?foo=1&q=stale"),
       "https://bgm.example/?foo=1",
     );
     assert.deepEqual(await urlToAst(""), {});
@@ -41,7 +39,7 @@ await describe("url <-> ast -> sql", async () => {
     assert.equal(astToSql(await urlToAst("")), "SELECT *\nFROM subject");
   });
 
-  await it("round-trips complex Chinese/nested WHERE + QUALIFY queries via full URL, query string, URL, and URLSearchParams", async () => {
+  await it("round-trips complex Chinese/nested WHERE + QUALIFY queries via full URL and query string", async () => {
     const ast: QueryAst = {
       where: {
         logic: "and",
@@ -76,20 +74,18 @@ await describe("url <-> ast -> sql", async () => {
       offset: 0,
     };
 
-    const fullUrl = await astToUrl(ast, "https://bgm.example/search?tab=anime");
-    const uncompressedUrl = await astToUrl(ast, "https://bgm.example/search?tab=anime", {
-      compress: false,
-    });
+    const fullUrl = await astJsonToUrl(JSON.stringify(ast), "https://bgm.example/search?tab=anime");
+    const uncompressedPayload = Buffer.from(JSON.stringify(ast)).toString("base64url");
+    const uncompressedUrl = `https://bgm.example/search?tab=anime&q=${uncompressedPayload}`;
     assert.match(fullUrl, /^https:\/\/bgm\.example\/search\?tab=anime&q=z\.[A-Za-z0-9_-]+$/);
     assert.ok(fullUrl.length < uncompressedUrl.length);
     assert.deepEqual(await urlToAst(fullUrl), ast);
     assert.deepEqual(await urlToAst(uncompressedUrl), ast);
-    assert.deepEqual(await urlToAst(new URL(fullUrl)), ast);
 
-    const queryOnly = await astToUrl(ast);
+    const { shareCode } = await astToShareOutputs(ast);
+    const queryOnly = `?${shareCode}`;
     assert.deepEqual(await urlToAst(queryOnly), ast);
     assert.deepEqual(await urlToAst(`${queryOnly}#section`), ast);
-    assert.deepEqual(await urlToAst(new URL(fullUrl).searchParams), ast);
 
     const sqlFromUrl = astToSql(await urlToAst(fullUrl), {
       select: "id, name_cn, score, year",
@@ -102,13 +98,10 @@ await describe("url <-> ast -> sql", async () => {
     assert.equal(result.getRowObjectsJson().length, 5);
   });
 
-  await it("also accepts raw JSON in query param and custom param names", async () => {
-    const rawJsonUrl = `https://bgm.example/?filter=${encodeURIComponent(JSON.stringify({ limit: 3, offset: 1 }))}`;
-    assert.deepEqual(await urlToAst(rawJsonUrl, { param: "filter" }), { limit: 3, offset: 1 });
-    assert.equal(
-      astToSql(await urlToAst(rawJsonUrl, { param: "filter" })),
-      "SELECT *\nFROM subject\nLIMIT 3\nOFFSET 1",
-    );
+  await it("also accepts raw JSON in query param", async () => {
+    const rawJsonUrl = `https://bgm.example/?q=${encodeURIComponent(JSON.stringify({ limit: 3, offset: 1 }))}`;
+    assert.deepEqual(await urlToAst(rawJsonUrl), { limit: 3, offset: 1 });
+    assert.equal(astToSql(await urlToAst(rawJsonUrl)), "SELECT *\nFROM subject\nLIMIT 3\nOFFSET 1");
   });
 
   await it("round-trips multi-step CTE chain via URL", async () => {
@@ -127,7 +120,8 @@ await describe("url <-> ast -> sql", async () => {
       ],
     };
 
-    const encoded = await astToUrl(ast);
+    const { shareCode } = await astToShareOutputs(ast);
+    const encoded = `?${shareCode}`;
     assert.deepEqual(await urlToAst(encoded), ast);
     assert.match(astToSql(await urlToAst(encoded)), /^WITH step_1 AS \(/);
   });
@@ -173,7 +167,8 @@ await describe("url <-> ast -> sql", async () => {
       ],
     };
 
-    const encoded = await astToUrl(ast);
+    const { shareCode } = await astToShareOutputs(ast);
+    const encoded = `?${shareCode}`;
     assert.deepEqual(await urlToAst(encoded), ast);
     const sql = astToSql(await urlToAst(encoded));
     assert.match(sql, /^WITH step_1 AS \(/);
@@ -207,14 +202,17 @@ await describe("url <-> ast -> sql", async () => {
       ast,
       "https://bgm.example/selector/",
     );
-    const legacyShareCode = await astToShareCode(ast, { compress: false });
+    const legacyBareValue = Buffer.from(JSON.stringify(ast)).toString("base64url");
+    const legacyShareCode = `q=${legacyBareValue}`;
     assert.match(shareCode, /^q=z\.[A-Za-z0-9_-]+$/);
     assert.match(legacyShareCode, /^q=[A-Za-z0-9_-]+$/);
     assert.ok(shareCode.length < legacyShareCode.length);
     const bareValue = shareCode.slice(2);
-    const legacyBareValue = legacyShareCode.slice(2);
 
-    const fileUrl = await astToUrl(ast, "file:///Users/demo/Downloads/BGM-SeleCtor-eh.html");
+    const fileUrl = await astJsonToUrl(
+      JSON.stringify(ast),
+      "file:///Users/demo/Downloads/BGM-SeleCtor-eh.html",
+    );
     const hashUrl = `https://bgm.example/selector/#${shareCode}`;
 
     assert.deepEqual(await shareInputToAst(shareCode), ast);
@@ -232,12 +230,9 @@ await describe("url <-> ast -> sql", async () => {
     assert.deepEqual(await urlToAst(`#${shareCode}`), ast);
 
     // Empty query skips compression since plain base64url ("e30") is shorter
-    const emptyCode = await astToShareCode({});
+    const { shareCode: emptyCode } = await astToShareOutputs({});
     assert.equal(emptyCode, "q=e30");
     assert.deepEqual(await shareInputToAst(emptyCode), {});
-    const emptyUrl = await astToUrl({}, "https://bgm.example/", { includeEmpty: true });
-    assert.equal(emptyUrl, "https://bgm.example/?q=e30");
-    assert.deepEqual(await shareInputToAst(emptyUrl), {});
 
     // Invalid or empty import inputs throw clear errors
     await assert.rejects(() => shareInputToAst(""));

@@ -7,7 +7,7 @@ export interface InitialAppState {
 }
 
 export function createDefaultInitialState(): InitialAppState {
-  return { state: astToEditorState(createDefaultAst(), true), urlError: null };
+  return { state: astToEditorState(createDefaultAst()), urlError: null };
 }
 
 export function hasLocationQueryParam(): boolean {
@@ -20,10 +20,10 @@ export async function loadInitialState(): Promise<InitialAppState> {
   }
   try {
     const ast = await urlToAst(window.location.href);
-    return { state: astToEditorState(ast, true), urlError: null };
+    return { state: astToEditorState(ast), urlError: null };
   } catch (err) {
     return {
-      state: astToEditorState(createDefaultAst(), true),
+      state: astToEditorState(createDefaultAst()),
       urlError: err instanceof Error ? `URL 查询参数解析失败：${err.message}` : "URL 查询参数无效",
     };
   }

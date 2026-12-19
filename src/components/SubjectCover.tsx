@@ -89,23 +89,11 @@ export function SubjectCover({
     };
   }, [shouldFetch, id, cleanToken]);
 
-  if (!nsfw) {
+  const src = nsfw ? nsfwUrl : getPublicCoverUrl(id);
+  if (src) {
     return (
       <img
-        src={getPublicCoverUrl(id)}
-        alt={alt}
-        loading={eager ? undefined : "lazy"}
-        decoding="async"
-        referrerPolicy="no-referrer"
-        className={className}
-      />
-    );
-  }
-
-  if (nsfwUrl) {
-    return (
-      <img
-        src={nsfwUrl}
+        src={src}
         alt={alt}
         loading={eager ? undefined : "lazy"}
         decoding="async"

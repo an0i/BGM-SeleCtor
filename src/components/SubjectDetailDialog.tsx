@@ -59,13 +59,7 @@ export function SubjectDetailDialog({
 
   const { title, subtitle, typeLabel } = getSubjectDisplayMeta(row);
   const href = `https://bgm.tv/subject/${row.id}`;
-  const dateText =
-    row.date ??
-    (row.year !== null
-      ? row.month !== null
-        ? `${row.year}-${String(row.month).padStart(2, "0")}`
-        : String(row.year)
-      : null);
+  const dateText = row.date;
 
   const scoreCounts = SCORE_BUCKETS.map(([score, key]) => ({ score, count: row[key] }));
   const maxScoreCount = Math.max(1, ...scoreCounts.map((b) => b.count));

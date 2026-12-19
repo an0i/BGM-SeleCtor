@@ -35,13 +35,13 @@ export function ShareDialog({ open, onOpenChange, ast, onImport }: ShareDialogPr
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    void astToShareOutputs(ast, isHttp ? window.location.href : undefined, {
-      skipValidation: true,
-    }).then(({ shareCode: code, shareUrl: url }) => {
-      if (cancelled) return;
-      setShareCode(code);
-      setShareUrl(url);
-    });
+    void astToShareOutputs(ast, isHttp ? window.location.href : undefined).then(
+      ({ shareCode: code, shareUrl: url }) => {
+        if (cancelled) return;
+        setShareCode(code);
+        setShareUrl(url);
+      },
+    );
     return () => {
       cancelled = true;
     };

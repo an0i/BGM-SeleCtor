@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@base-ui/react/button";
 import { Dialog } from "@base-ui/react/dialog";
 import { Input } from "@base-ui/react/input";
@@ -80,13 +80,10 @@ export default function App({ initial }: AppProps) {
     error: string | null;
   }>({ requestKey: null, rows: [], hasNext: false, stats: null, elapsedMs: 0, error: null });
 
-  const { ast, warnings } = useMemo(() => editorStateToAst(editorState), [editorState]);
+  const { ast, warnings } = editorStateToAst(editorState);
   const astJson = JSON.stringify(ast);
-  const sql = useMemo(() => astToSql(ast, { skipValidation: true }), [ast]);
-  const statsSql = useMemo(
-    () => (statsEnabled ? buildStatsSql(ast, true) : null),
-    [ast, statsEnabled],
-  );
+  const sql = astToSql(ast, { skipValidation: true });
+  const statsSql = statsEnabled ? buildStatsSql(ast) : null;
 
   const [pageState, setPageState] = useState<{ sql: string; page: number }>({ sql, page: 1 });
   const page = pageState.sql === sql ? pageState.page : 1;
@@ -186,7 +183,8 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
   useEffect(() => {
     let reqId = 0;
     const handleLocationChange = () => {
-      const currentReq = ++reqId;
+      reqId += 1;
+      const currentReq = reqId;
       void loadInitialState().then((next) => {
         if (currentReq !== reqId) return;
         setEditorState(next.state);
@@ -254,7 +252,7 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
         open={shareDialogOpen}
         onOpenChange={setShareDialogOpen}
         ast={ast}
-        onImport={(importedAst) => handleStateChange(astToEditorState(importedAst, true))}
+        onImport={(importedAst) => handleStateChange(astToEditorState(importedAst))}
       />
 
       <Dialog.Root open={tokenDialogOpen} onOpenChange={setTokenDialogOpen}>

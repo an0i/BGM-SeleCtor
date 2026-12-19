@@ -1,13 +1,6 @@
 import { parseQueryAst, type QueryAst } from "./schema.ts";
 
-interface UrlCodecOptions {
-  param?: string;
-  skipValidation?: boolean;
-  includeEmpty?: boolean;
-  compress?: boolean;
-}
-
-const DEFAULT_PARAM = "q";
+const QUERY_PARAM = "q";
 const COMPRESSED_PREFIX = "z.";
 const MAX_DECOMPRESSED_BYTES = 1024 * 1024;
 
@@ -83,11 +76,11 @@ async function transformBytes(
   return out;
 }
 
-async function encodePayload(json: string, compress: boolean): Promise<string> {
+async function encodePayload(json: string): Promise<string> {
   const bytes = utf8Encode(json);
   const plain = bytesToBase64Url(bytes);
 
-  if (!compress || typeof CompressionStream !== "function") {
+  if (typeof CompressionStream !== "function") {
     return plain;
   }
 
@@ -100,21 +93,15 @@ async function encodePayload(json: string, compress: boolean): Promise<string> {
   }
 }
 
-function extractParamFromHash(hash: string, param: string): string | null {
+function extractParamFromHash(hash: string): string | null {
   const cleaned = hash.replace(/^#/, "").replace(/^\?/, "");
-  return cleaned ? new URLSearchParams(cleaned).get(param) : null;
+  return cleaned ? new URLSearchParams(cleaned).get(QUERY_PARAM) : null;
 }
 
-function extractRawParam(input: string | URL | URLSearchParams, param: string): string | null {
-  if (input instanceof URLSearchParams) {
-    return input.get(param);
-  }
-  if (input instanceof URL) {
-    return input.searchParams.get(param) ?? extractParamFromHash(input.hash, param);
-  }
+function extractRawParam(input: string): string | null {
   if (input.includes("://")) {
     const url = new URL(input);
-    return url.searchParams.get(param) ?? extractParamFromHash(url.hash, param);
+    return url.searchParams.get(QUERY_PARAM) ?? extractParamFromHash(url.hash);
   }
   const hashIndex = input.indexOf("#");
   const beforeHash = hashIndex >= 0 ? input.slice(0, hashIndex) : input;
@@ -123,20 +110,17 @@ function extractRawParam(input: string | URL | URLSearchParams, param: string): 
   if (beforeHash) {
     const queryIndex = beforeHash.indexOf("?");
     const query = queryIndex >= 0 ? beforeHash.slice(queryIndex + 1) : beforeHash;
-    const fromQuery = new URLSearchParams(query).get(param);
+    const fromQuery = new URLSearchParams(query).get(QUERY_PARAM);
     if (fromQuery !== null) {
       return fromQuery;
     }
   }
 
-  return extractParamFromHash(hash, param);
+  return extractParamFromHash(hash);
 }
 
-export function hasQueryParam(
-  input: string | URL | URLSearchParams,
-  param = DEFAULT_PARAM,
-): boolean {
-  return extractRawParam(input, param) !== null;
+export function hasQueryParam(input: string): boolean {
+  return extractRawParam(input) !== null;
 }
 
 async function decodeParamValue(rawParam: string): Promise<QueryAst> {
@@ -168,77 +152,38 @@ async function decodeParamValue(rawParam: string): Promise<QueryAst> {
   return parseQueryAst(JSON.parse(jsonText));
 }
 
-function applyPayloadToUrl(
-  encoded: string | null,
-  baseUrl: string | URL | undefined,
-  param: string,
-): string {
-  if (baseUrl === undefined) {
-    return encoded ? `?${new URLSearchParams({ [param]: encoded }).toString()}` : "";
-  }
+function applyPayloadToUrl(encoded: string | null, baseUrl: string): string {
   const url = new URL(baseUrl);
   if (encoded) {
-    url.searchParams.set(param, encoded);
+    url.searchParams.set(QUERY_PARAM, encoded);
   } else {
-    url.searchParams.delete(param);
+    url.searchParams.delete(QUERY_PARAM);
   }
   return url.toString();
 }
 
-export async function astToShareCode(ast: QueryAst, options?: UrlCodecOptions): Promise<string> {
-  const parsed = options?.skipValidation ? ast : parseQueryAst(ast);
-  const param = options?.param ?? DEFAULT_PARAM;
-  const payload = await encodePayload(JSON.stringify(parsed), options?.compress ?? true);
-  return `${param}=${payload}`;
-}
-
-export async function astJsonToUrl(
-  json: string,
-  baseUrl?: string | URL,
-  options?: Pick<UrlCodecOptions, "param" | "includeEmpty" | "compress">,
-): Promise<string> {
-  const param = options?.param ?? DEFAULT_PARAM;
-  const encoded =
-    json !== "{}" || options?.includeEmpty
-      ? await encodePayload(json, options?.compress ?? true)
-      : null;
-  return applyPayloadToUrl(encoded, baseUrl, param);
-}
-
-export async function astToUrl(
-  ast: QueryAst,
-  baseUrl?: string | URL,
-  options?: UrlCodecOptions,
-): Promise<string> {
-  const parsed = options?.skipValidation ? ast : parseQueryAst(ast);
-  return astJsonToUrl(JSON.stringify(parsed), baseUrl, options);
+export async function astJsonToUrl(json: string, baseUrl: string): Promise<string> {
+  const encoded = json !== "{}" ? await encodePayload(json) : null;
+  return applyPayloadToUrl(encoded, baseUrl);
 }
 
 export async function astToShareOutputs(
   ast: QueryAst,
-  baseUrl?: string | URL,
-  options?: UrlCodecOptions,
+  baseUrl?: string,
 ): Promise<{ shareCode: string; shareUrl: string }> {
-  const parsed = options?.skipValidation ? ast : parseQueryAst(ast);
-  const param = options?.param ?? DEFAULT_PARAM;
-  const payload = await encodePayload(JSON.stringify(parsed), options?.compress ?? true);
+  const payload = await encodePayload(JSON.stringify(ast));
   return {
-    shareCode: `${param}=${payload}`,
-    shareUrl: baseUrl !== undefined ? applyPayloadToUrl(payload, baseUrl, param) : "",
+    shareCode: `${QUERY_PARAM}=${payload}`,
+    shareUrl: baseUrl !== undefined ? applyPayloadToUrl(payload, baseUrl) : "",
   };
 }
 
-export async function urlToAst(
-  input: string | URL | URLSearchParams,
-  options?: UrlCodecOptions,
-): Promise<QueryAst> {
-  const param = options?.param ?? DEFAULT_PARAM;
-  const rawParam = extractRawParam(input, param)?.trim();
+export async function urlToAst(input: string): Promise<QueryAst> {
+  const rawParam = extractRawParam(input)?.trim();
   return rawParam ? decodeParamValue(rawParam) : {};
 }
 
-export async function shareInputToAst(input: string, options?: UrlCodecOptions): Promise<QueryAst> {
-  const param = options?.param ?? DEFAULT_PARAM;
+export async function shareInputToAst(input: string): Promise<QueryAst> {
   const trimmed = input.trim();
 
   if (!trimmed) {
@@ -249,7 +194,7 @@ export async function shareInputToAst(input: string, options?: UrlCodecOptions):
     return decodeParamValue(trimmed);
   }
 
-  const paramPrefix = `${param}=`;
+  const paramPrefix = `${QUERY_PARAM}=`;
   const looksLikeParamSource =
     trimmed.includes("://") ||
     trimmed.startsWith("?") ||
@@ -258,9 +203,9 @@ export async function shareInputToAst(input: string, options?: UrlCodecOptions):
     trimmed.includes(`&${paramPrefix}`);
 
   if (looksLikeParamSource) {
-    const rawParam = extractRawParam(trimmed, param)?.trim();
+    const rawParam = extractRawParam(trimmed)?.trim();
     if (!rawParam) {
-      throw new Error(`未找到有效的 ${param} 查询参数`);
+      throw new Error(`未找到有效的 ${QUERY_PARAM} 查询参数`);
     }
     return decodeParamValue(rawParam);
   }

@@ -61,7 +61,6 @@ export interface SubjectStatsRow {
 }
 
 interface QueryResult<T> {
-  sql: string;
   rows: T[];
   elapsedMs: number;
 }
@@ -131,7 +130,6 @@ export async function runSql<T = Record<string, unknown>>(sql: string): Promise<
   const table = await conn.query(sql);
   const rows = table.toArray().map((row) => normalizeValue(row.toJSON()) as T);
   return {
-    sql,
     rows,
     elapsedMs: performance.now() - start,
   };
@@ -145,7 +143,7 @@ function stripRedundantFinalOrderBy(step: QueryStep): QueryStep {
   return rest;
 }
 
-export function buildStatsSql(ast: QueryAst, skipValidation = false): string {
+export function buildStatsSql(ast: QueryAst): string {
   let statsAst: QueryAst;
   if (ast.steps && ast.steps.length > 0) {
     let lastActiveIdx = -1;
@@ -169,7 +167,7 @@ export function buildStatsSql(ast: QueryAst, skipValidation = false): string {
 
   const innerSql = astToSql(statsAst, {
     select: "rank, score, score_total, favorite_total",
-    skipValidation,
+    skipValidation: true,
   });
   return `SELECT
   COUNT(*)::INTEGER AS total,

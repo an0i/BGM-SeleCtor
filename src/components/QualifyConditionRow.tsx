@@ -32,11 +32,6 @@ interface QualifyConditionRowProps {
   onRemove: () => void;
 }
 
-const WINDOW_FUNC_SELECT_OPTIONS = WINDOW_FN_OPTIONS.map((opt) => ({
-  value: opt.value,
-  label: opt.label,
-}));
-
 const NUMERIC_SCALAR_FIELD_OPTIONS = SCALAR_FIELD_NAMES.filter(
   (key) => FIELDS[key].type === "number",
 ).map((key) => ({
@@ -171,7 +166,7 @@ export function QualifyConditionRow({ condition, onChange, onRemove }: QualifyCo
             ariaLabel="窗口函数"
             variant="muted"
             value={condition.fn}
-            options={WINDOW_FUNC_SELECT_OPTIONS}
+            options={WINDOW_FN_OPTIONS}
             onValueChange={handleFnChange}
           />
 
