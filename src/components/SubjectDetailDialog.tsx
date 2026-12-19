@@ -127,7 +127,7 @@ export function SubjectDetailDialog({
                   </span>
                 )}
                 {row.series && (
-                  <span className="rounded bg-surface-2 px-1.5 py-1 leading-none text-ink-muted">
+                  <span className="rounded bg-tertiary/10 px-1.5 py-1 leading-none text-tertiary">
                     系列
                   </span>
                 )}

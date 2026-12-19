@@ -344,7 +344,11 @@ export function SubjectList({
                       {subtitle}
                     </div>
                   )}
-                  {(typeLabel || metaTags.length > 0 || userTags.length > 0) && (
+                  {(typeLabel ||
+                    row.series ||
+                    row.nsfw ||
+                    metaTags.length > 0 ||
+                    userTags.length > 0) && (
                     <div className="flex flex-wrap gap-1">
                       {typeLabel && (
                         <span
@@ -353,6 +357,16 @@ export function SubjectList({
                           }`}
                         >
                           {typeLabel}
+                        </span>
+                      )}
+                      {row.series && (
+                        <span className="rounded bg-tertiary/10 px-1.5 py-1 text-xs leading-none text-tertiary">
+                          系列
+                        </span>
+                      )}
+                      {row.nsfw && (
+                        <span className="rounded bg-danger/10 px-1.5 py-1 text-xs leading-none text-danger">
+                          NSFW
                         </span>
                       )}
                       {metaTags.map((tag) => {
