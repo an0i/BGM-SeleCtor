@@ -6,6 +6,7 @@ import { ArrowSquareOut, Key, ShareNetwork, X } from "./components/ui/icons.ts";
 import { FilterControls } from "./components/FilterControls.tsx";
 import { ShareDialog } from "./components/ShareDialog.tsx";
 import { SubjectList, type StatSummary, type SubjectStats } from "./components/SubjectList.tsx";
+import { loadCoverToken, saveCoverToken } from "./cover.ts";
 import { buildStatsSql, runSql, type SubjectRow, type SubjectStatsRow } from "./db.ts";
 import { astToEditorState, editorStateToAst, type EditorQueryState } from "./editorState.ts";
 import { loadInitialState, type InitialAppState } from "./initialState.ts";
@@ -66,7 +67,7 @@ interface AppProps {
 export default function App({ initial }: AppProps) {
   const [editorState, setEditorState] = useState<EditorQueryState>(initial.state);
   const [urlError, setUrlError] = useState<string | null>(initial.urlError);
-  const [coverToken, setCoverToken] = useState("");
+  const [coverToken, setCoverToken] = useState(loadCoverToken);
   const [tokenDialogOpen, setTokenDialogOpen] = useState(false);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [statsEnabled, setStatsEnabled] = useState(false);
@@ -206,6 +207,11 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
     setEditorState(nextState);
   };
 
+  const handleCoverTokenChange = (nextToken: string) => {
+    setCoverToken(nextToken);
+    saveCoverToken(nextToken);
+  };
+
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-3 p-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
@@ -265,7 +271,7 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
               </Dialog.Close>
             </div>
             <p className="m-0 text-sm text-ink-muted">
-              用于请求 Bangumi API 加载 NSFW 条目封面，仅保存在当前页面内存中。
+              用于请求 Bangumi API 加载 NSFW 条目封面，仅保存在当前标签页会话中，关闭后自动清除。
             </p>
             <div className="flex items-center gap-1.5">
               <Input
@@ -273,13 +279,13 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
                 type="password"
                 placeholder="输入 Bangumi Access Token"
                 value={coverToken}
-                onValueChange={setCoverToken}
+                onValueChange={handleCoverTokenChange}
                 className="h-8 flex-1 rounded border border-line bg-surface-1 px-2.5 text-sm text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
               />
               {coverToken && (
                 <Button
                   type="button"
-                  onClick={() => setCoverToken("")}
+                  onClick={() => handleCoverTokenChange("")}
                   aria-label="清空封面令牌"
                   className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded text-ink-subtle hover:bg-control-hover hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                 >

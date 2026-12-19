@@ -32,8 +32,31 @@ export function getCachedNsfwCover(id: number): string | null | undefined {
   return coverCache.get(id);
 }
 
+const COVER_TOKEN_STORAGE_KEY = "bgm-selector:cover-token";
+
 export function normalizeCoverToken(raw: string): string {
   return raw.trim().replace(/^Bearer\s+/i, "");
+}
+
+export function loadCoverToken(): string {
+  try {
+    return window.sessionStorage.getItem(COVER_TOKEN_STORAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveCoverToken(raw: string): void {
+  const token = normalizeCoverToken(raw);
+  try {
+    if (token) {
+      window.sessionStorage.setItem(COVER_TOKEN_STORAGE_KEY, token);
+    } else {
+      window.sessionStorage.removeItem(COVER_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors in restricted environments
+  }
 }
 
 export function fetchNsfwCover(id: number, rawToken: string): Promise<string | null> {
