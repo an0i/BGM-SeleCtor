@@ -181,6 +181,141 @@ function PageNav({
   );
 }
 
+interface SubjectCardProps {
+  row: SubjectRow;
+  coverToken: string;
+  onSelect: (row: SubjectRow) => void;
+}
+
+function SubjectCard({ row, coverToken, onSelect }: SubjectCardProps) {
+  const { copiedKey, copy } = useCopyFeedback(1000);
+  const { title, subtitle, typeLabel } = getSubjectDisplayMeta(row);
+  const metaTags = row.meta_tags.slice(0, 5);
+  const userTags = row.tags.slice(0, 5);
+
+  return (
+    <li
+      onClick={() => onSelect(row)}
+      className="flex cursor-pointer gap-2.5 rounded bg-surface-1 p-2 hover:ring-1 hover:ring-line"
+    >
+      <SubjectCover
+        id={row.id}
+        nsfw={row.nsfw}
+        alt={title}
+        token={coverToken}
+        className="block h-28 w-20 shrink-0 rounded bg-surface-2 object-cover"
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div title={title} className="line-clamp-2 text-sm font-medium leading-snug text-ink">
+          {title}
+        </div>
+        {subtitle && (
+          <div title={subtitle} className="truncate text-xs text-ink-subtle">
+            {subtitle}
+          </div>
+        )}
+        {(typeLabel || row.series || row.nsfw || metaTags.length > 0 || userTags.length > 0) && (
+          <div className="flex flex-wrap gap-1">
+            {typeLabel && (
+              <span
+                className={`rounded px-1.5 py-1 text-xs leading-none ${
+                  TYPE_BADGE_CLASS[row.type] ?? "bg-surface-2 text-ink-muted"
+                }`}
+              >
+                {typeLabel}
+              </span>
+            )}
+            {row.series && (
+              <span className="rounded bg-cyan-100/80 px-1.5 py-1 text-xs leading-none text-cyan-700">
+                系列
+              </span>
+            )}
+            {row.nsfw && (
+              <span className="rounded bg-danger/10 px-1.5 py-1 text-xs leading-none text-danger">
+                NSFW
+              </span>
+            )}
+            {metaTags.map((tag) => {
+              const key = `m:${tag}`;
+              return (
+                <CopyableTag
+                  key={key}
+                  variant="meta"
+                  copied={copiedKey === key}
+                  onCopy={() => void copy(key, tag)}
+                  title={`公共标签 · ${tag}（点击复制）`}
+                >
+                  {tag}
+                </CopyableTag>
+              );
+            })}
+            {userTags.map((tag) => {
+              const key = `t:${tag.name}`;
+              return (
+                <CopyableTag
+                  key={key}
+                  variant="user"
+                  copied={copiedKey === key}
+                  onCopy={() => void copy(key, tag.name)}
+                  title={`${tag.name} (${tag.count.toLocaleString()})（点击复制）`}
+                >
+                  {tag.name}
+                </CopyableTag>
+              );
+            })}
+          </div>
+        )}
+        <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
+          {row.date && (
+            <span title="日期" className="inline-flex items-center gap-0.5">
+              <CalendarBlank size={13} />
+              {row.date}
+            </span>
+          )}
+          {row.rank !== null && (
+            <span title="排名" className="inline-flex items-center gap-0.5">
+              <Trophy size={13} />
+              {row.rank}
+            </span>
+          )}
+          {(row.score !== null || row.score_total > 0) && (
+            <span
+              title={`评分人数 ${row.score_total.toLocaleString()}`}
+              className="inline-flex items-center gap-0.5"
+            >
+              <Star size={13} />
+              {`${row.score !== null ? row.score.toFixed(1) : ""}${row.score_total > 0 ? `(${formatCount(row.score_total)})` : ""}`}
+            </span>
+          )}
+          <span
+            title={`收藏人数 ${row.favorite_total.toLocaleString()}`}
+            className="inline-flex items-center gap-0.5"
+          >
+            <BookmarkSimple size={13} />
+            {formatCount(row.favorite_total)}
+          </span>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+interface SubjectCardGridProps {
+  rows: ReadonlyArray<SubjectRow>;
+  coverToken: string;
+  onSelect: (row: SubjectRow) => void;
+}
+
+function SubjectCardGrid({ rows, coverToken, onSelect }: SubjectCardGridProps) {
+  return (
+    <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3">
+      {rows.map((row) => (
+        <SubjectCard key={row.id} row={row} coverToken={coverToken} onSelect={onSelect} />
+      ))}
+    </ul>
+  );
+}
+
 export function SubjectList({
   rows,
   coverToken,
@@ -197,7 +332,6 @@ export function SubjectList({
 }: SubjectListProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const [selectedRow, setSelectedRow] = useState<SubjectRow | null>(null);
-  const { copiedKey, copy } = useCopyFeedback(1000);
 
   const totalPages = stats !== null ? Math.max(1, Math.ceil(stats.total / pageSize)) : null;
   const showPager = page > 1 || hasNext;
@@ -309,131 +443,9 @@ export function SubjectList({
       )}
 
       {rows.length > 0 && (
-        <ul
-          className={`m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3 ${
-            loading ? "opacity-60" : ""
-          }`}
-        >
-          {rows.map((row) => {
-            const { title, subtitle, typeLabel } = getSubjectDisplayMeta(row);
-            const metaTags = row.meta_tags.slice(0, 5);
-            const userTags = row.tags.slice(0, 5);
-
-            return (
-              <li
-                key={row.id}
-                onClick={() => setSelectedRow(row)}
-                className="flex cursor-pointer gap-2.5 rounded bg-surface-1 p-2 hover:ring-1 hover:ring-line"
-              >
-                <SubjectCover
-                  id={row.id}
-                  nsfw={row.nsfw}
-                  alt={title}
-                  token={coverToken}
-                  className="block h-28 w-20 shrink-0 rounded bg-surface-2 object-cover"
-                />
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <div
-                    title={title}
-                    className="line-clamp-2 text-sm font-medium leading-snug text-ink"
-                  >
-                    {title}
-                  </div>
-                  {subtitle && (
-                    <div title={subtitle} className="truncate text-xs text-ink-subtle">
-                      {subtitle}
-                    </div>
-                  )}
-                  {(typeLabel ||
-                    row.series ||
-                    row.nsfw ||
-                    metaTags.length > 0 ||
-                    userTags.length > 0) && (
-                    <div className="flex flex-wrap gap-1">
-                      {typeLabel && (
-                        <span
-                          className={`rounded px-1.5 py-1 text-xs leading-none ${
-                            TYPE_BADGE_CLASS[row.type] ?? "bg-surface-2 text-ink-muted"
-                          }`}
-                        >
-                          {typeLabel}
-                        </span>
-                      )}
-                      {row.series && (
-                        <span className="rounded bg-cyan-100/80 px-1.5 py-1 text-xs leading-none text-cyan-700">
-                          系列
-                        </span>
-                      )}
-                      {row.nsfw && (
-                        <span className="rounded bg-danger/10 px-1.5 py-1 text-xs leading-none text-danger">
-                          NSFW
-                        </span>
-                      )}
-                      {metaTags.map((tag) => {
-                        const key = `${row.id}:m:${tag}`;
-                        return (
-                          <CopyableTag
-                            key={key}
-                            variant="meta"
-                            copied={copiedKey === key}
-                            onCopy={() => void copy(key, tag)}
-                            title={`公共标签 · ${tag}（点击复制）`}
-                          >
-                            {tag}
-                          </CopyableTag>
-                        );
-                      })}
-                      {userTags.map((tag) => {
-                        const key = `${row.id}:t:${tag.name}`;
-                        return (
-                          <CopyableTag
-                            key={key}
-                            variant="user"
-                            copied={copiedKey === key}
-                            onCopy={() => void copy(key, tag.name)}
-                            title={`${tag.name} (${tag.count.toLocaleString()})（点击复制）`}
-                          >
-                            {tag.name}
-                          </CopyableTag>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
-                    {row.date && (
-                      <span title="日期" className="inline-flex items-center gap-0.5">
-                        <CalendarBlank size={13} />
-                        {row.date}
-                      </span>
-                    )}
-                    {row.rank !== null && (
-                      <span title="排名" className="inline-flex items-center gap-0.5">
-                        <Trophy size={13} />
-                        {row.rank}
-                      </span>
-                    )}
-                    {(row.score !== null || row.score_total > 0) && (
-                      <span
-                        title={`评分人数 ${row.score_total.toLocaleString()}`}
-                        className="inline-flex items-center gap-0.5"
-                      >
-                        <Star size={13} />
-                        {`${row.score !== null ? row.score.toFixed(1) : ""}${row.score_total > 0 ? `(${formatCount(row.score_total)})` : ""}`}
-                      </span>
-                    )}
-                    <span
-                      title={`收藏人数 ${row.favorite_total.toLocaleString()}`}
-                      className="inline-flex items-center gap-0.5"
-                    >
-                      <BookmarkSimple size={13} />
-                      {formatCount(row.favorite_total)}
-                    </span>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <div className={loading ? "opacity-60" : undefined}>
+          <SubjectCardGrid rows={rows} coverToken={coverToken} onSelect={setSelectedRow} />
+        </div>
       )}
 
       {showPager && rows.length > 0 && (

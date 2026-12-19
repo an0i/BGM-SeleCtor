@@ -47,6 +47,7 @@ interface FilterControlsProps {
 }
 
 const ARCHIVE_DATE = subjectMeta.archiveCreatedAt.slice(0, 10);
+const loadSubjectPrompt = () => import("../subject.prompt.md?raw");
 
 export function FilterControls({ state, ast, sql, warnings, onChange }: FilterControlsProps) {
   const [jsonDraft, setJsonDraft] = useState<string | null>(null);
@@ -92,7 +93,7 @@ export function FilterControls({ state, ast, sql, warnings, onChange }: FilterCo
   };
 
   const handleCopyLlmPrompt = async () => {
-    const { default: subjectPrompt } = await import("../subject.prompt.md?raw");
+    const { default: subjectPrompt } = await loadSubjectPrompt();
     await copy("prompt", subjectPrompt);
   };
 

@@ -6,7 +6,7 @@ import { ArrowSquareOut, Key, ShareNetwork, X } from "./components/ui/icons.ts";
 import { FilterControls } from "./components/FilterControls.tsx";
 import { ShareDialog } from "./components/ShareDialog.tsx";
 import { SubjectList, type StatSummary, type SubjectStats } from "./components/SubjectList.tsx";
-import { loadCoverToken, saveCoverToken } from "./cover.ts";
+import { loadCoverToken, normalizeCoverToken, saveCoverToken } from "./cover.ts";
 import { buildStatsSql, runSql, type SubjectRow, type SubjectStatsRow } from "./db.ts";
 import { astToEditorState, editorStateToAst, type EditorQueryState } from "./editorState.ts";
 import { loadInitialState, type InitialAppState } from "./initialState.ts";
@@ -68,6 +68,7 @@ export default function App({ initial }: AppProps) {
   const [editorState, setEditorState] = useState<EditorQueryState>(initial.state);
   const [urlError, setUrlError] = useState<string | null>(initial.urlError);
   const [coverToken, setCoverToken] = useState(loadCoverToken);
+  const [coverTokenDraft, setCoverTokenDraft] = useState(coverToken);
   const [tokenDialogOpen, setTokenDialogOpen] = useState(false);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [statsEnabled, setStatsEnabled] = useState(false);
@@ -205,9 +206,22 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
     setEditorState(nextState);
   };
 
-  const handleCoverTokenChange = (nextToken: string) => {
-    setCoverToken(nextToken);
-    saveCoverToken(nextToken);
+  const commitCoverToken = (rawToken: string) => {
+    const normalized = normalizeCoverToken(rawToken);
+    setCoverTokenDraft(normalized);
+    if (normalized !== coverToken) {
+      setCoverToken(normalized);
+      saveCoverToken(normalized);
+    }
+  };
+
+  const handleTokenDialogOpenChange = (nextOpen: boolean) => {
+    if (nextOpen) {
+      setCoverTokenDraft(coverToken);
+    } else {
+      commitCoverToken(coverTokenDraft);
+    }
+    setTokenDialogOpen(nextOpen);
   };
 
   return (
@@ -235,7 +249,7 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
           </Button>
           <Button
             type="button"
-            onClick={() => setTokenDialogOpen(true)}
+            onClick={() => handleTokenDialogOpenChange(true)}
             className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded border px-2.5 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${
               coverToken.trim()
                 ? "border-focus bg-focus/10 text-focus"
@@ -255,7 +269,7 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
         onImport={(importedAst) => handleStateChange(astToEditorState(importedAst))}
       />
 
-      <Dialog.Root open={tokenDialogOpen} onOpenChange={setTokenDialogOpen}>
+      <Dialog.Root open={tokenDialogOpen} onOpenChange={handleTokenDialogOpenChange}>
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-40 bg-ink/40" />
           <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 flex w-[min(92vw,26rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-md bg-surface-1 p-4 shadow-lg focus:outline-none">
@@ -276,14 +290,20 @@ LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`;
                 aria-label="封面令牌"
                 type="password"
                 placeholder="输入 Bangumi Access Token"
-                value={coverToken}
-                onValueChange={handleCoverTokenChange}
+                value={coverTokenDraft}
+                onValueChange={setCoverTokenDraft}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleTokenDialogOpenChange(false);
+                  }
+                }}
                 className="h-8 flex-1 rounded border border-line bg-surface-1 px-2.5 text-sm text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
               />
-              {coverToken && (
+              {coverTokenDraft && (
                 <Button
                   type="button"
-                  onClick={() => handleCoverTokenChange("")}
+                  onClick={() => setCoverTokenDraft("")}
                   aria-label="清空封面令牌"
                   className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded text-ink-subtle hover:bg-control-hover hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                 >
